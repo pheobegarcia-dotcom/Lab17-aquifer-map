@@ -1,0 +1,1914 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <link rel="stylesheet" href="css/leaflet.css">
+        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
+        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
+        <link rel="stylesheet" href="css/qgis2web.css">
+        <link rel="stylesheet" href="css/fontawesome-all.min.css">
+        <link rel="stylesheet" href="css/leaflet-search.css">
+        <link rel="stylesheet" href="css/filter.css">
+<link rel="stylesheet" href="css/nouislider.min.css">
+        <link rel="stylesheet" href="css/leaflet.photon.css">
+        <style>
+        #map {
+            width: 1193px;
+            height: 617px;
+        }
+        </style>
+        <title></title>
+    </head>
+    <body>
+        <div id="map">
+        </div>
+        <script src="js/qgis2web_expressions.js"></script>
+        <script src="js/leaflet.js"></script>
+        <script src="js/L.Control.Layers.Tree.min.js"></script>
+        <script src="js/L.Control.Locate.min.js"></script>
+        <script src="js/leaflet.rotatedMarker.js"></script>
+        <script src="js/leaflet.pattern.js"></script>
+        <script src="js/leaflet-hash.js"></script>
+        <script src="js/Autolinker.min.js"></script>
+        <script src="js/rbush.min.js"></script>
+        <script src="js/labelgun.min.js"></script>
+        <script src="js/labels.js"></script>
+        <script src="js/leaflet.photon.js"></script>
+        <script src="js/leaflet-search.js"></script>
+        <script src="js/tailDT.js"></script>
+<script src="js/nouislider.min.js"></script>
+<script src="js/wNumb.js"></script>
+        <script src="data/sourcedatafig2_1.js"></script>
+        <script>
+        var highlightLayer;
+        function highlightFeature(e) {
+            highlightLayer = e.target;
+
+            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
+              highlightLayer.setStyle({
+                color: 'rgba(255, 255, 0, 1.00)',
+              });
+            } else {
+              highlightLayer.setStyle({
+                fillColor: 'rgba(255, 255, 0, 1.00)',
+                fillOpacity: 1
+              });
+            }
+            highlightLayer.openPopup();
+        }
+        var map = L.map('map', {
+            zoomControl:false, maxZoom:28, minZoom:1
+        })
+        var hash = new L.Hash(map);
+        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
+        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
+        // remove popup's row if "visible-with-data"
+        function removeEmptyRowsFromPopupContent(content, feature) {
+         var tempDiv = document.createElement('div');
+         tempDiv.innerHTML = content;
+         var rows = tempDiv.querySelectorAll('tr');
+         for (var i = 0; i < rows.length; i++) {
+             var td = rows[i].querySelector('td.visible-with-data');
+             var key = td ? td.id : '';
+             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
+                 rows[i].parentNode.removeChild(rows[i]);
+             }
+         }
+         return tempDiv.innerHTML;
+        }
+        // modify popup if contains media
+        function addClassToPopupIfMedia(content, popup) {
+            var tempDiv = document.createElement('div');
+            tempDiv.innerHTML = content;
+            var imgTd = tempDiv.querySelector('td img');
+            if (imgTd) {
+                var src = imgTd.getAttribute('src');
+                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
+                    var audio = document.createElement('audio');
+                    audio.controls = true;
+                    audio.src = src;
+                    imgTd.parentNode.replaceChild(audio, imgTd);
+                    popup._contentNode.classList.add('media');
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
+                    var video = document.createElement('video');
+                    video.controls = true;
+                    video.src = src;
+                    video.style.width = "400px";
+                    video.style.height = "300px";
+                    video.style.maxHeight = "60vh";
+                    video.style.maxWidth = "60vw";
+                    imgTd.parentNode.replaceChild(video, imgTd);
+                    popup._contentNode.classList.add('media');
+                    // Aggiorna il popup quando il video carica i metadati
+                    video.addEventListener('loadedmetadata', function() {
+                        popup.update();
+                    });
+                    setTimeout(function() {
+                        popup.setContent(tempDiv.innerHTML);
+                        popup.update();
+                    }, 10);
+                } else {
+                    popup._contentNode.classList.remove('media');
+                }
+            } else {
+                popup._contentNode.classList.remove('media');
+            }
+        }
+        var zoomControl = L.control.zoom({
+            position: 'topleft'
+        }).addTo(map);
+        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
+        var bounds_group = new L.featureGroup([]);
+        function setBounds() {
+            if (bounds_group.getLayers().length) {
+                map.fitBounds(bounds_group.getBounds());
+            }
+        }
+        map.createPane('pane_ESRIPhysical_0');
+        map.getPane('pane_ESRIPhysical_0').style.zIndex = 400;
+        var layer_ESRIPhysical_0 = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Physical_Map/MapServer/tile/{z}/{y}/{x}', {
+            pane: 'pane_ESRIPhysical_0',
+            opacity: 1.0,
+            attribution: '',
+            minZoom: 1,
+            maxZoom: 28,
+            minNativeZoom: 0,
+            maxNativeZoom: 20
+        });
+        layer_ESRIPhysical_0;
+        map.addLayer(layer_ESRIPhysical_0);
+        function pop_sourcedatafig2_1(feature, layer) {
+            layer.on({
+                mouseout: function(e) {
+                    for (var i in e.target._eventParents) {
+                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
+                            e.target._eventParents[i].resetStyle(e.target);
+                        }
+                    }
+                    if (typeof layer.closePopup == 'function') {
+                        layer.closePopup();
+                    } else {
+                        layer.eachLayer(function(feature){
+                            feature.closePopup()
+                        });
+                    }
+                },
+                mouseover: highlightFeature,
+            });
+            var popupContent = '<table>\
+                    <tr>\
+                        <th scope="row">Meters Change per Year</th>\
+                        <td class="visible-with-data" id="m_per_year">' + (feature.properties['m_per_year'] !== null ? autolinker.link(String(feature.properties['m_per_year']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                    <tr>\
+                        <th scope="row">Aquifer Name</th>\
+                        <td class="visible-with-data" id="aquifer">' + (feature.properties['aquifer'] !== null ? autolinker.link(String(feature.properties['aquifer']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
+                    </tr>\
+                </table>';
+            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
+			layer.on('popupopen', function(e) {
+				addClassToPopupIfMedia(content, e.popup);
+			});
+			layer.bindPopup(content, { maxHeight: 400 });
+        }
+
+        function style_sourcedatafig2_1_0(feature) {
+            if (feature.properties['m_per_year'] >= -2.581250 && feature.properties['m_per_year'] <= -0.014659 ) {
+                return {
+                pane: 'pane_sourcedatafig2_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(255,255,178,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['m_per_year'] >= -0.014659 && feature.properties['m_per_year'] <= 0.016115 ) {
+                return {
+                pane: 'pane_sourcedatafig2_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(254,204,92,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['m_per_year'] >= 0.016115 && feature.properties['m_per_year'] <= 0.077868 ) {
+                return {
+                pane: 'pane_sourcedatafig2_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(253,141,60,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['m_per_year'] >= 0.077868 && feature.properties['m_per_year'] <= 0.303103 ) {
+                return {
+                pane: 'pane_sourcedatafig2_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(240,59,32,1.0)',
+                interactive: true,
+            }
+            }
+            if (feature.properties['m_per_year'] >= 0.303103 && feature.properties['m_per_year'] <= 2.951098 ) {
+                return {
+                pane: 'pane_sourcedatafig2_1',
+                opacity: 1,
+                color: 'rgba(35,35,35,1.0)',
+                dashArray: '',
+                lineCap: 'butt',
+                lineJoin: 'miter',
+                weight: 1.0, 
+                fill: true,
+                fillOpacity: 1,
+                fillColor: 'rgba(189,0,38,1.0)',
+                interactive: true,
+            }
+            }
+        }
+        map.createPane('pane_sourcedatafig2_1');
+        map.getPane('pane_sourcedatafig2_1').style.zIndex = 401;
+        map.getPane('pane_sourcedatafig2_1').style['mix-blend-mode'] = 'normal';
+        var layer_sourcedatafig2_1 = new L.geoJson(json_sourcedatafig2_1, {
+            attribution: '',
+            interactive: true,
+            dataVar: 'json_sourcedatafig2_1',
+            layerName: 'layer_sourcedatafig2_1',
+            pane: 'pane_sourcedatafig2_1',
+            onEachFeature: pop_sourcedatafig2_1,
+            style: style_sourcedatafig2_1_0,
+        });
+        bounds_group.addLayer(layer_sourcedatafig2_1);
+        map.addLayer(layer_sourcedatafig2_1);
+        var overlaysTree = [
+            {label: 'sourcedatafig2<br /><table><tr><td style="text-align: center;"><img src="legend/sourcedatafig2_1_258100150.png" /></td><td>-2.581 - -0.015</td></tr><tr><td style="text-align: center;"><img src="legend/sourcedatafig2_1_001500161.png" /></td><td>-0.015 - 0.016</td></tr><tr><td style="text-align: center;"><img src="legend/sourcedatafig2_1_001600782.png" /></td><td>0.016 - 0.078</td></tr><tr><td style="text-align: center;"><img src="legend/sourcedatafig2_1_007803033.png" /></td><td>0.078 - 0.303</td></tr><tr><td style="text-align: center;"><img src="legend/sourcedatafig2_1_030329514.png" /></td><td>0.303 - 2.951</td></tr></table>', layer: layer_sourcedatafig2_1},
+            {label: "ESRI Physical", layer: layer_ESRIPhysical_0, radioGroup: 'bm' },]
+        var lay = L.control.layers.tree(null, overlaysTree,{
+            //namedToggle: true,
+            //selectorBack: false,
+            //closedSymbol: '&#8862; &#x1f5c0;',
+            //openedSymbol: '&#8863; &#x1f5c1;',
+            //collapseAll: 'Collapse all',
+            //expandAll: 'Expand all',
+            collapsed: true,
+        });
+        lay.addTo(map);
+        setBounds();
+        map.addControl(new L.Control.Search({
+            layer: layer_sourcedatafig2_1,
+            initial: false,
+            hideMarkerOnCollapse: true,
+            propertyName: 'aquifer'}));
+        if (typeof url === 'undefined') {
+            document.getElementsByClassName('search-button')[0].className += ' fa fa-binoculars';
+        } else {
+            document.getElementsByClassName('search-button')[1].className += ' fa fa-binoculars';
+        }
+        var mapDiv = document.getElementById('map');
+        var row = document.createElement('div');
+        row.className="row";
+        row.id="all";
+        row.style.height = "100%";
+        var col1 = document.createElement('div');
+        col1.className="col9";
+        col1.id = "mapWindow";
+        col1.style.height = "99%";
+        col1.style.width = "80%";
+        col1.style.display = "inline-block";
+        var col2 = document.createElement('div');
+        col2.className="col3";
+        col2.id = "menu";
+        col2.style.display = "inline-block";
+        mapDiv.parentNode.insertBefore(row, mapDiv);
+        document.getElementById("all").appendChild(col1);
+        document.getElementById("all").appendChild(col2);
+        col1.appendChild(mapDiv)
+        var Filters = {"aquifer": "str"};
+        function filterFunc() {
+          map.eachLayer(function(lyr){
+          if ("options" in lyr && "dataVar" in lyr["options"]){
+            features = this[lyr["options"]["dataVar"]].features.slice(0);
+            try{
+              for (key in Filters){
+                keyS = key.replace(/[^a-zA-Z0-9_]/g, "")
+                if (Filters[key] == "str" || Filters[key] == "bool"){
+                  var selection = [];
+                  var options = document.getElementById("sel_" + keyS).options
+                  for (var i=0; i < options.length; i++) {
+                    if (options[i].selected) selection.push(options[i].value);
+                  }
+                    try{
+                      if (key in features[0].properties){
+                        for (i = features.length - 1;
+                          i >= 0; --i){
+                          if (selection.indexOf(
+                          features[i].properties[key])<0
+                          && selection.length>0) {
+                          features.splice(i,1);
+                          }
+                        }
+                      }
+                    } catch(err){
+                  }
+                }
+                if (Filters[key] == "int"){
+                  sliderVals =  document.getElementById(
+                    "div_" + keyS).noUiSlider.get();
+                  try{
+                    if (key in features[0].properties){
+                    for (i = features.length - 1; i >= 0; --i){
+                      if (parseInt(features[i].properties[key])
+                          < sliderVals[0]
+                          || parseInt(features[i].properties[key])
+                          > sliderVals[1]){
+                            features.splice(i,1);
+                          }
+                        }
+                      }
+                    } catch(err){
+                    }
+                  }
+                if (Filters[key] == "real"){
+                  sliderVals =  document.getElementById(
+                    "div_" + keyS).noUiSlider.get();
+                  try{
+                    if (key in features[0].properties){
+                    for (i = features.length - 1; i >= 0; --i){
+                      if (features[i].properties[key]
+                          < sliderVals[0]
+                          || features[i].properties[key]
+                          > sliderVals[1]){
+                            features.splice(i,1);
+                          }
+                        }
+                      }
+                    } catch(err){
+                    }
+                  }
+                if (Filters[key] == "date"
+                  || Filters[key] == "datetime"
+                  || Filters[key] == "time"){
+                  try{
+                    if (key in features[0].properties){
+                      HTMLkey = key.replace(/[&\/\\#,+()$~%.'":*?<>{} ]/g, '');
+                      startdate = document.getElementById("dat_" +
+                        HTMLkey + "_date1").value.replace(" ", "T");
+                      enddate = document.getElementById("dat_" +
+                        HTMLkey + "_date2").value.replace(" ", "T");
+                      for (i = features.length - 1; i >= 0; --i){
+                        if (features[i].properties[key] < startdate
+                          || features[i].properties[key] > enddate){
+                          features.splice(i,1);
+                        }
+                      }
+                    }
+                  } catch(err){
+                  }
+                }
+              }
+            } catch(err){
+            }
+          this[lyr["options"]["layerName"]].clearLayers();
+          this[lyr["options"]["layerName"]].addData(features);
+          }
+          })
+        }
+            document.getElementById("menu").appendChild(
+                document.createElement("div"));
+            var div_aquifer = document.createElement('div');
+            div_aquifer.id = "div_aquifer";
+            div_aquifer.className= "filterselect";
+            document.getElementById("menu").appendChild(div_aquifer);
+            sel_aquifer = document.createElement('select');
+            sel_aquifer.multiple = true;
+            sel_aquifer.size = 10;
+            sel_aquifer.id = "sel_aquifer";
+            var aquifer_options_str = "<option value='' unselected></option>";
+            sel_aquifer.onchange = function(){filterFunc()};
+            aquifer_options_str  += '<option value="Abadeh Egh">Abadeh Egh</option>';
+            aquifer_options_str  += '<option value="Abadeh Tas">Abadeh Tas</option>';
+            aquifer_options_str  += '<option value="Abarkooh P">Abarkooh P</option>';
+            aquifer_options_str  += '<option value="Abbas -e S">Abbas -e S</option>';
+            aquifer_options_str  += '<option value="Abbotsford">Abbotsford</option>';
+            aquifer_options_str  += '<option value="Abdan-Daye">Abdan-Daye</option>';
+            aquifer_options_str  += '<option value="Abhar Plai">Abhar Plai</option>';
+            aquifer_options_str  += '<option value="Abrego Aqu">Abrego Aqu</option>';
+            aquifer_options_str  += '<option value="Actopan Aq">Actopan Aq</option>';
+            aquifer_options_str  += '<option value="Agua Verde">Agua Verde</option>';
+            aquifer_options_str  += '<option value="Aguadilla-">Aguadilla-</option>';
+            aquifer_options_str  += '<option value="Aguanaval">Aguanaval</option>';
+            aquifer_options_str  += '<option value="Aguascalie">Aguascalie</option>';
+            aquifer_options_str  += '<option value="Aguilas Ba">Aguilas Ba</option>';
+            aquifer_options_str  += '<option value="Ahar-Varze">Ahar-Varze</option>';
+            aquifer_options_str  += '<option value="Ahmadi Bas">Ahmadi Bas</option>';
+            aquifer_options_str  += '<option value="Alabama Co">Alabama Co</option>';
+            aquifer_options_str  += '<option value="Albuquerqu">Albuquerqu</option>';
+            aquifer_options_str  += '<option value="Aledo Aqui">Aledo Aqui</option>';
+            aquifer_options_str  += '<option value="Aleshtar P">Aleshtar P</option>';
+            aquifer_options_str  += '<option value="Aliabad Pl">Aliabad Pl</option>';
+            aquifer_options_str  += '<option value="Allah Marv">Allah Marv</option>';
+            aquifer_options_str  += '<option value="Allier Bas">Allier Bas</option>';
+            aquifer_options_str  += '<option value="Almanzora">Almanzora</option>';
+            aquifer_options_str  += '<option value="Almonte-Ma">Almonte-Ma</option>';
+            aquifer_options_str  += '<option value="Alsatian A">Alsatian A</option>';
+            aquifer_options_str  += '<option value="Alturas Wa">Alturas Wa</option>';
+            aquifer_options_str  += '<option value="Amargosa D">Amargosa D</option>';
+            aquifer_options_str  += '<option value="Amazonas B">Amazonas B</option>';
+            aquifer_options_str  += '<option value="Amol-Ghaem">Amol-Ghaem</option>';
+            aquifer_options_str  += '<option value="Anarak Bas">Anarak Bas</option>';
+            aquifer_options_str  += '<option value="Anderson V">Anderson V</option>';
+            aquifer_options_str  += '<option value="Angas-Brem">Angas-Brem</option>';
+            aquifer_options_str  += '<option value="Animas Val">Animas Val</option>';
+            aquifer_options_str  += '<option value="Antelope B">Antelope B</option>';
+            aquifer_options_str  += '<option value="Antelope P">Antelope P</option>';
+            aquifer_options_str  += '<option value="Antelope V">Antelope V</option>';
+            aquifer_options_str  += '<option value="Antigonish">Antigonish</option>';
+            aquifer_options_str  += '<option value="Antlers Aq">Antlers Aq</option>';
+            aquifer_options_str  += '<option value="Apalachico">Apalachico</option>';
+            aquifer_options_str  += '<option value="Aqda Basin">Aqda Basin</option>';
+            aquifer_options_str  += '<option value="Arak Plain">Arak Plain</option>';
+            aquifer_options_str  += '<option value="Arbon Vall">Arbon Vall</option>';
+            aquifer_options_str  += '<option value="Arbuckle-S">Arbuckle-S</option>';
+            aquifer_options_str  += '<option value="Arckaringa">Arckaringa</option>';
+            aquifer_options_str  += '<option value="Ardestand">Ardestand</option>';
+            aquifer_options_str  += '<option value="Arecibo-Ma">Arecibo-Ma</option>';
+            aquifer_options_str  += '<option value="Arriga Fla">Arriga Fla</option>';
+            aquifer_options_str  += '<option value="Arrowsmith">Arrowsmith</option>';
+            aquifer_options_str  += '<option value="Arsanjan B">Arsanjan B</option>';
+            aquifer_options_str  += '<option value="Asadabad P">Asadabad P</option>';
+            aquifer_options_str  += '<option value="Asahikawa">Asahikawa</option>';
+            aquifer_options_str  += '<option value="Ascoy-Sopl">Ascoy-Sopl</option>';
+            aquifer_options_str  += '<option value="Ashland Fl">Ashland Fl</option>';
+            aquifer_options_str  += '<option value="Ashley Val">Ashley Val</option>';
+            aquifer_options_str  += '<option value="Aspas Plai">Aspas Plai</option>';
+            aquifer_options_str  += '<option value="Assiniboin">Assiniboin</option>';
+            aquifer_options_str  += '<option value="Astanea-Ko">Astanea-Ko</option>';
+            aquifer_options_str  += '<option value="Astian Aqu">Astian Aqu</option>';
+            aquifer_options_str  += '<option value="Ataiyah Ba">Ataiyah Ba</option>';
+            aquifer_options_str  += '<option value="Atlantis A">Atlantis A</option>';
+            aquifer_options_str  += '<option value="Aveiro Qua">Aveiro Qua</option>';
+            aquifer_options_str  += '<option value="Avra Valle">Avra Valle</option>';
+            aquifer_options_str  += '<option value="Ayamonte-H">Ayamonte-H</option>';
+            aquifer_options_str  += '<option value="Azapa Aqui">Azapa Aqui</option>';
+            aquifer_options_str  += '<option value="Azghand Ba">Azghand Ba</option>';
+            aquifer_options_str  += '<option value="Azna-Aligu">Azna-Aligu</option>';
+            aquifer_options_str  += '<option value="Bacon Terr">Bacon Terr</option>';
+            aquifer_options_str  += '<option value="Bad-Khaled">Bad-Khaled</option>';
+            aquifer_options_str  += '<option value="Baghan Bas">Baghan Bas</option>';
+            aquifer_options_str  += '<option value="Baghmalek">Baghmalek</option>';
+            aquifer_options_str  += '<option value="Bahabad Pl">Bahabad Pl</option>';
+            aquifer_options_str  += '<option value="Bahadoran">Bahadoran</option>';
+            aquifer_options_str  += '<option value="Bajestan B">Bajestan B</option>';
+            aquifer_options_str  += '<option value="Bajo Guada">Bajo Guada</option>';
+            aquifer_options_str  += '<option value="Bajo Rio B">Bajo Rio B</option>';
+            aquifer_options_str  += '<option value="Baladeh Ba">Baladeh Ba</option>';
+            aquifer_options_str  += '<option value="Balcones F">Balcones F</option>';
+            aquifer_options_str  += '<option value="Bam and Ra">Bam and Ra</option>';
+            aquifer_options_str  += '<option value="Bandan Bas">Bandan Bas</option>';
+            aquifer_options_str  += '<option value="Bandar Gan">Bandar Gan</option>';
+            aquifer_options_str  += '<option value="Bandar Len">Bandar Len</option>';
+            aquifer_options_str  += '<option value="Bangkok Ba">Bangkok Ba</option>';
+            aquifer_options_str  += '<option value="Baoju Upli">Baoju Upli</option>';
+            aquifer_options_str  += '<option value="Baotao Pla">Baotao Pla</option>';
+            aquifer_options_str  += '<option value="Baradwar B">Baradwar B</option>';
+            aquifer_options_str  += '<option value="Bardsir Pl">Bardsir Pl</option>';
+            aquifer_options_str  += '<option value="Bari Doab">Bari Doab</option>';
+            aquifer_options_str  += '<option value="Barind Tra">Barind Tra</option>';
+            aquifer_options_str  += '<option value="Basht Basi">Basht Basi</option>';
+            aquifer_options_str  += '<option value="Bastam Pla">Bastam Pla</option>';
+            aquifer_options_str  += '<option value="Bavanat Ba">Bavanat Ba</option>';
+            aquifer_options_str  += '<option value="Bayazeh Ba">Bayazeh Ba</option>';
+            aquifer_options_str  += '<option value="Baza Basin">Baza Basin</option>';
+            aquifer_options_str  += '<option value="Bazman Bas">Bazman Bas</option>';
+            aquifer_options_str  += '<option value="Bear Lake">Bear Lake</option>';
+            aquifer_options_str  += '<option value="Bear River">Bear River</option>';
+            aquifer_options_str  += '<option value="Beaver Val">Beaver Val</option>';
+            aquifer_options_str  += '<option value="Bedford-Co">Bedford-Co</option>';
+            aquifer_options_str  += '<option value="Behbahan P">Behbahan P</option>';
+            aquifer_options_str  += '<option value="Behshar Ba">Behshar Ba</option>';
+            aquifer_options_str  += '<option value="Bekan Basi">Bekan Basi</option>';
+            aquifer_options_str  += '<option value="Bellefonta">Bellefonta</option>';
+            aquifer_options_str  += '<option value="Benkersand">Benkersand</option>';
+            aquifer_options_str  += '<option value="Beram Basi">Beram Basi</option>';
+            aquifer_options_str  += '<option value="Beryl-Ente">Beryl-Ente</option>';
+            aquifer_options_str  += '<option value="Beyza-Zarg">Beyza-Zarg</option>';
+            aquifer_options_str  += '<option value="Bhuj Sands">Bhuj Sands</option>';
+            aquifer_options_str  += '<option value="Bierzo Bas">Bierzo Bas</option>';
+            aquifer_options_str  += '<option value="Big Bear V">Big Bear V</option>';
+            aquifer_options_str  += '<option value="Big Chino">Big Chino</option>';
+            aquifer_options_str  += '<option value="Big Lost R">Big Lost R</option>';
+            aquifer_options_str  += '<option value="Big Sandy">Big Sandy</option>';
+            aquifer_options_str  += '<option value="Big Valley">Big Valley</option>';
+            aquifer_options_str  += '<option value="Bighorn Ba">Bighorn Ba</option>';
+            aquifer_options_str  += '<option value="Biloela Ba">Biloela Ba</option>';
+            aquifer_options_str  += '<option value="Bimorgh Ba">Bimorgh Ba</option>';
+            aquifer_options_str  += '<option value="Birjand Aq">Birjand Aq</option>';
+            aquifer_options_str  += '<option value="Biscayne A">Biscayne A</option>';
+            aquifer_options_str  += '<option value="Bishop Bas">Bishop Bas</option>';
+            aquifer_options_str  += '<option value="Biyarjoman">Biyarjoman</option>';
+            aquifer_options_str  += '<option value="Black Hill">Black Hill</option>';
+            aquifer_options_str  += '<option value="Black Warr">Black Warr</option>';
+            aquifer_options_str  += '<option value="Blok -e Sh">Blok -e Sh</option>';
+            aquifer_options_str  += '<option value="Blue Creek">Blue Creek</option>';
+            aquifer_options_str  += '<option value="Blue Mount">Blue Mount</option>';
+            aquifer_options_str  += '<option value="Blue River">Blue River</option>';
+            aquifer_options_str  += '<option value="Bluffton T">Bluffton T</option>';
+            aquifer_options_str  += '<option value="Boein-Mian">Boein-Mian</option>';
+            aquifer_options_str  += '<option value="Boise Vall">Boise Vall</option>';
+            aquifer_options_str  += '<option value="Bojnourd P">Bojnourd P</option>';
+            aquifer_options_str  += '<option value="Bone Sprin">Bone Sprin</option>';
+            aquifer_options_str  += '<option value="Bonifacio">Bonifacio</option>';
+            aquifer_options_str  += '<option value="Booborowie">Booborowie</option>';
+            aquifer_options_str  += '<option value="Boqueron A">Boqueron A</option>';
+            aquifer_options_str  += '<option value="Borazjan A">Borazjan A</option>';
+            aquifer_options_str  += '<option value="Boroujen A">Boroujen A</option>';
+            aquifer_options_str  += '<option value="Borujerd -">Borujerd -</option>';
+            aquifer_options_str  += '<option value="Bosrouyeh">Bosrouyeh</option>';
+            aquifer_options_str  += '<option value="Bostanabad">Bostanabad</option>';
+            aquifer_options_str  += '<option value="Brahmani D">Brahmani D</option>';
+            aquifer_options_str  += '<option value="Bridgeport">Bridgeport</option>';
+            aquifer_options_str  += '<option value="Broome-Wal">Broome-Wal</option>';
+            aquifer_options_str  += '<option value="Bruneau-Gr">Bruneau-Gr</option>';
+            aquifer_options_str  += '<option value="Brussels S">Brussels S</option>';
+            aquifer_options_str  += '<option value="Buena Vist">Buena Vist</option>';
+            aquifer_options_str  += '<option value="Bukan Basi">Bukan Basi</option>';
+            aquifer_options_str  += '<option value="Bundaberg">Bundaberg</option>';
+            aquifer_options_str  += '<option value="Burdekin D">Burdekin D</option>';
+            aquifer_options_str  += '<option value="Bushkan Pl">Bushkan Pl</option>';
+            aquifer_options_str  += '<option value="Butte Basi">Butte Basi</option>';
+            aquifer_options_str  += '<option value="Butte Vall">Butte Vall</option>';
+            aquifer_options_str  += '<option value="Cache Vall">Cache Vall</option>';
+            aquifer_options_str  += '<option value="Cactus Fla">Cactus Fla</option>';
+            aquifer_options_str  += '<option value="Cadenas Ma">Cadenas Ma</option>';
+            aquifer_options_str  += '<option value="Cahuilla V">Cahuilla V</option>';
+            aquifer_options_str  += '<option value="Calama Bas">Calama Bas</option>';
+            aquifer_options_str  += '<option value="Calera Aqu">Calera Aqu</option>';
+            aquifer_options_str  += '<option value="California">California</option>';
+            aquifer_options_str  += '<option value="Camargue P">Camargue P</option>';
+            aquifer_options_str  += '<option value="Camas Prai">Camas Prai</option>';
+            aquifer_options_str  += '<option value="Campina de">Campina de</option>';
+            aquifer_options_str  += '<option value="Campo De M">Campo De M</option>';
+            aquifer_options_str  += '<option value="Campo Mina">Campo Mina</option>';
+            aquifer_options_str  += '<option value="Campo de B">Campo de B</option>';
+            aquifer_options_str  += '<option value="Campo de C">Campo de C</option>';
+            aquifer_options_str  += '<option value="Campo de D">Campo de D</option>';
+            aquifer_options_str  += '<option value="Campos de">Campos de</option>';
+            aquifer_options_str  += '<option value="Canadian R">Canadian R</option>';
+            aquifer_options_str  += '<option value="Canatlan V">Canatlan V</option>';
+            aquifer_options_str  += '<option value="Canning Ba">Canning Ba</option>';
+            aquifer_options_str  += '<option value="Cape Cod A">Cape Cod A</option>';
+            aquifer_options_str  += '<option value="Cape Flats">Cape Flats</option>';
+            aquifer_options_str  += '<option value="Cara Sucia">Cara Sucia</option>';
+            aquifer_options_str  += '<option value="Carman San">Carman San</option>';
+            aquifer_options_str  += '<option value="Carmel Val">Carmel Val</option>';
+            aquifer_options_str  += '<option value="Carpinteri">Carpinteri</option>';
+            aquifer_options_str  += '<option value="Carson Val">Carson Val</option>';
+            aquifer_options_str  += '<option value="Castellon">Castellon</option>';
+            aquifer_options_str  += '<option value="Castle Hay">Castle Hay</option>';
+            aquifer_options_str  += '<option value="Catahoula">Catahoula</option>';
+            aquifer_options_str  += '<option value="Cave Valle">Cave Valle</option>';
+            aquifer_options_str  += '<option value="Cedar Vall">Cedar Vall</option>';
+            aquifer_options_str  += '<option value="Central Ad">Central Ad</option>';
+            aquifer_options_str  += '<option value="Central Al">Central Al</option>';
+            aquifer_options_str  += '<option value="Central Am">Central Am</option>';
+            aquifer_options_str  += '<option value="Central Ba">Central Ba</option>';
+            aquifer_options_str  += '<option value="Central Bo">Central Bo</option>';
+            aquifer_options_str  += '<option value="Central Ca">Central Ca</option>';
+            aquifer_options_str  += '<option value="Central Ch">Central Ch</option>';
+            aquifer_options_str  += '<option value="Central Co">Central Co</option>';
+            aquifer_options_str  += '<option value="Central Cu">Central Cu</option>';
+            aquifer_options_str  += '<option value="Central De">Central De</option>';
+            aquifer_options_str  += '<option value="Central Dh">Central Dh</option>';
+            aquifer_options_str  += '<option value="Central Er">Central Er</option>';
+            aquifer_options_str  += '<option value="Central Eu">Central Eu</option>';
+            aquifer_options_str  += '<option value="Central Gu">Central Gu</option>';
+            aquifer_options_str  += '<option value="Central Hi">Central Hi</option>';
+            aquifer_options_str  += '<option value="Central Hu">Central Hu</option>';
+            aquifer_options_str  += '<option value="Central Ka">Central Ka</option>';
+            aquifer_options_str  += '<option value="Central Ke">Central Ke</option>';
+            aquifer_options_str  += '<option value="Central La">Central La</option>';
+            aquifer_options_str  += '<option value="Central Li">Central Li</option>';
+            aquifer_options_str  += '<option value="Central Ma">Central Ma</option>';
+            aquifer_options_str  += '<option value="Central Mi">Central Mi</option>';
+            aquifer_options_str  += '<option value="Central Na">Central Na</option>';
+            aquifer_options_str  += '<option value="Central Ot">Central Ot</option>';
+            aquifer_options_str  += '<option value="Central Pa">Central Pa</option>';
+            aquifer_options_str  += '<option value="Central Pe">Central Pe</option>';
+            aquifer_options_str  += '<option value="Central Pi">Central Pi</option>';
+            aquifer_options_str  += '<option value="Central Pl">Central Pl</option>';
+            aquifer_options_str  += '<option value="Central Pr">Central Pr</option>';
+            aquifer_options_str  += '<option value="Central Ra">Central Ra</option>';
+            aquifer_options_str  += '<option value="Central Sa">Central Sa</option>';
+            aquifer_options_str  += '<option value="Central Se">Central Se</option>';
+            aquifer_options_str  += '<option value="Central So">Central So</option>';
+            aquifer_options_str  += '<option value="Central Ur">Central Ur</option>';
+            aquifer_options_str  += '<option value="Central Vi">Central Vi</option>';
+            aquifer_options_str  += '<option value="Central Wa">Central Wa</option>';
+            aquifer_options_str  += '<option value="Central Wi">Central Wi</option>';
+            aquifer_options_str  += '<option value="Chacabuco-">Chacabuco-</option>';
+            aquifer_options_str  += '<option value="Chachaua A">Chachaua A</option>';
+            aquifer_options_str  += '<option value="Chadegan P">Chadegan P</option>';
+            aquifer_options_str  += '<option value="Chahak -e">Chahak -e</option>';
+            aquifer_options_str  += '<option value="Chahak Mus">Chahak Mus</option>';
+            aquifer_options_str  += '<option value="Chahghah B">Chahghah B</option>';
+            aquifer_options_str  += '<option value="Chaj Doab">Chaj Doab</option>';
+            aquifer_options_str  += '<option value="Chaleant V">Chaleant V</option>';
+            aquifer_options_str  += '<option value="Cheb Basin">Cheb Basin</option>';
+            aquifer_options_str  += '<option value="Chehelkhan">Chehelkhan</option>';
+            aquifer_options_str  += '<option value="Chengdu Pl">Chengdu Pl</option>';
+            aquifer_options_str  += '<option value="Chennai Co">Chennai Co</option>';
+            aquifer_options_str  += '<option value="Chicago Va">Chicago Va</option>';
+            aquifer_options_str  += '<option value="Chicxulub">Chicxulub</option>';
+            aquifer_options_str  += '<option value="Chimbarong">Chimbarong</option>';
+            aquifer_options_str  += '<option value="Chino Basi">Chino Basi</option>';
+            aquifer_options_str  += '<option value="Chittagong">Chittagong</option>';
+            aquifer_options_str  += '<option value="Cholqui Aq">Cholqui Aq</option>';
+            aquifer_options_str  += '<option value="Choshui Al">Choshui Al</option>';
+            aquifer_options_str  += '<option value="Chowchilla">Chowchilla</option>';
+            aquifer_options_str  += '<option value="Chupaderos">Chupaderos</option>';
+            aquifer_options_str  += '<option value="Churchill">Churchill</option>';
+            aquifer_options_str  += '<option value="Cienega Pr">Cienega Pr</option>';
+            aquifer_options_str  += '<option value="Cimarron B">Cimarron B</option>';
+            aquifer_options_str  += '<option value="Cingla-Cuc">Cingla-Cuc</option>';
+            aquifer_options_str  += '<option value="Clarence-M">Clarence-M</option>';
+            aquifer_options_str  += '<option value="Clayton Ba">Clayton Ba</option>';
+            aquifer_options_str  += '<option value="Coachella">Coachella</option>';
+            aquifer_options_str  += '<option value="Coal Valle">Coal Valle</option>';
+            aquifer_options_str  += '<option value="Coastal Aq">Coastal Aq</option>';
+            aquifer_options_str  += '<option value="Coastal Ca">Coastal Ca</option>';
+            aquifer_options_str  += '<option value="Coastal Ma">Coastal Ma</option>';
+            aquifer_options_str  += '<option value="Coastal Ra">Coastal Ra</option>';
+            aquifer_options_str  += '<option value="Coastal Sa">Coastal Sa</option>';
+            aquifer_options_str  += '<option value="Coatzacoal">Coatzacoal</option>';
+            aquifer_options_str  += '<option value="Codegua an">Codegua an</option>';
+            aquifer_options_str  += '<option value="Cold Lake-">Cold Lake-</option>';
+            aquifer_options_str  += '<option value="Columbus L">Columbus L</option>';
+            aquifer_options_str  += '<option value="Columbus S">Columbus S</option>';
+            aquifer_options_str  += '<option value="Comarca La">Comarca La</option>';
+            aquifer_options_str  += '<option value="Conejo Bas">Conejo Bas</option>';
+            aquifer_options_str  += '<option value="Confined C">Confined C</option>';
+            aquifer_options_str  += '<option value="Connecticu">Connecticu</option>';
+            aquifer_options_str  += '<option value="Consuegra-">Consuegra-</option>';
+            aquifer_options_str  += '<option value="Coonamble">Coonamble</option>';
+            aquifer_options_str  += '<option value="Cordoba Ba">Cordoba Ba</option>';
+            aquifer_options_str  += '<option value="Corning Ba">Corning Ba</option>';
+            aquifer_options_str  += '<option value="Costa de H">Costa de H</option>';
+            aquifer_options_str  += '<option value="Cosumnes B">Cosumnes B</option>';
+            aquifer_options_str  += '<option value="Covelo Rou">Covelo Rou</option>';
+            aquifer_options_str  += '<option value="Coyote Spr">Coyote Spr</option>';
+            aquifer_options_str  += '<option value="Coyote Wel">Coyote Wel</option>';
+            aquifer_options_str  += '<option value="Crau Plain">Crau Plain</option>';
+            aquifer_options_str  += '<option value="Crawford U">Crawford U</option>';
+            aquifer_options_str  += '<option value="Crescent V">Crescent V</option>';
+            aquifer_options_str  += '<option value="Cretaceous">Cretaceous</option>';
+            aquifer_options_str  += '<option value="Crow Flats">Crow Flats</option>';
+            aquifer_options_str  += '<option value="Cuauhtemoc">Cuauhtemoc</option>';
+            aquifer_options_str  += '<option value="Cuautla-Ya">Cuautla-Ya</option>';
+            aquifer_options_str  += '<option value="Cuberta de">Cuberta de</option>';
+            aquifer_options_str  += '<option value="Cubeta de">Cubeta de</option>';
+            aquifer_options_str  += '<option value="Cuchillos-">Cuchillos-</option>';
+            aquifer_options_str  += '<option value="Cuernavaca">Cuernavaca</option>';
+            aquifer_options_str  += '<option value="Culiacan C">Culiacan C</option>';
+            aquifer_options_str  += '<option value="Cumberland">Cumberland</option>';
+            aquifer_options_str  += '<option value="Curlew Val">Curlew Val</option>';
+            aquifer_options_str  += '<option value="Cuyama Val">Cuyama Val</option>';
+            aquifer_options_str  += '<option value="Cypress-Ea">Cypress-Ea</option>';
+            aquifer_options_str  += '<option value="Dagh -e Ta">Dagh -e Ta</option>';
+            aquifer_options_str  += '<option value="Dagh-e-Sor">Dagh-e-Sor</option>';
+            aquifer_options_str  += '<option value="Dakota Aqu">Dakota Aqu</option>';
+            aquifer_options_str  += '<option value="Dale Valle">Dale Valle</option>';
+            aquifer_options_str  += '<option value="Dalgan Bas">Dalgan Bas</option>';
+            aquifer_options_str  += '<option value="Dalmeny Aq">Dalmeny Aq</option>';
+            aquifer_options_str  += '<option value="Dalon Basi">Dalon Basi</option>';
+            aquifer_options_str  += '<option value="Daly Basin">Daly Basin</option>';
+            aquifer_options_str  += '<option value="Damanehdar">Damanehdar</option>';
+            aquifer_options_str  += '<option value="Damghan Se">Damghan Se</option>';
+            aquifer_options_str  += '<option value="Darab Basi">Darab Basi</option>';
+            aquifer_options_str  += '<option value="Darenjan B">Darenjan B</option>';
+            aquifer_options_str  += '<option value="Dariyan Ba">Dariyan Ba</option>';
+            aquifer_options_str  += '<option value="Darkoye an">Darkoye an</option>';
+            aquifer_options_str  += '<option value="Darolmizan">Darolmizan</option>';
+            aquifer_options_str  += '<option value="Darulaman-">Darulaman-</option>';
+            aquifer_options_str  += '<option value="Daryache N">Daryache N</option>';
+            aquifer_options_str  += '<option value="Daryache P">Daryache P</option>';
+            aquifer_options_str  += '<option value="Dasht e- A">Dasht e- A</option>';
+            aquifer_options_str  += '<option value="Dasht e- N">Dasht e- N</option>';
+            aquifer_options_str  += '<option value="Dasht-e Ro">Dasht-e Ro</option>';
+            aquifer_options_str  += '<option value="Dashtab Ba">Dashtab Ba</option>';
+            aquifer_options_str  += '<option value="Dastgerdan">Dastgerdan</option>';
+            aquifer_options_str  += '<option value="Datong Bas">Datong Bas</option>';
+            aquifer_options_str  += '<option value="Dauphin La">Dauphin La</option>';
+            aquifer_options_str  += '<option value="Dauphine M">Dauphine M</option>';
+            aquifer_options_str  += '<option value="Dayton Val">Dayton Val</option>';
+            aquifer_options_str  += '<option value="Deep Creek">Deep Creek</option>';
+            aquifer_options_str  += '<option value="Deh Bid Ba">Deh Bid Ba</option>';
+            aquifer_options_str  += '<option value="Deh Kahan">Deh Kahan</option>';
+            aquifer_options_str  += '<option value="Deh Sabz B">Deh Sabz B</option>';
+            aquifer_options_str  += '<option value="Dehkyueh B">Dehkyueh B</option>';
+            aquifer_options_str  += '<option value="Dehrom Bas">Dehrom Bas</option>';
+            aquifer_options_str  += '<option value="Dehrood -e">Dehrood -e</option>';
+            aquifer_options_str  += '<option value="Delmarva P">Delmarva P</option>';
+            aquifer_options_str  += '<option value="Delta-Mend">Delta-Mend</option>';
+            aquifer_options_str  += '<option value="Denver Bas">Denver Bas</option>';
+            aquifer_options_str  += '<option value="Desert Val">Desert Val</option>';
+            aquifer_options_str  += '<option value="Detrital V">Detrital V</option>';
+            aquifer_options_str  += '<option value="Devonian a">Devonian a</option>';
+            aquifer_options_str  += '<option value="Dezghan Ba">Dezghan Ba</option>';
+            aquifer_options_str  += '<option value="Dezhgah-Ko">Dezhgah-Ko</option>';
+            aquifer_options_str  += '<option value="Diamond Va">Diamond Va</option>';
+            aquifer_options_str  += '<option value="Dindigul F">Dindigul F</option>';
+            aquifer_options_str  += '<option value="Dixie Vall">Dixie Vall</option>';
+            aquifer_options_str  += '<option value="Djursland">Djursland</option>';
+            aquifer_options_str  += '<option value="Don Bonito">Don Bonito</option>';
+            aquifer_options_str  += '<option value="Don River">Don River</option>';
+            aquifer_options_str  += '<option value="Donihue-Co">Donihue-Co</option>';
+            aquifer_options_str  += '<option value="Dougherty">Dougherty</option>';
+            aquifer_options_str  += '<option value="Dry Lake V">Dry Lake V</option>';
+            aquifer_options_str  += '<option value="Dublin Bas">Dublin Bas</option>';
+            aquifer_options_str  += '<option value="Duck Lake">Duck Lake</option>';
+            aquifer_options_str  += '<option value="Dugway-Gov">Dugway-Gov</option>';
+            aquifer_options_str  += '<option value="Dumak Basi">Dumak Basi</option>';
+            aquifer_options_str  += '<option value="Dumfries B">Dumfries B</option>';
+            aquifer_options_str  += '<option value="Eagle Vall">Eagle Vall</option>';
+            aquifer_options_str  += '<option value="East Bay P">East Bay P</option>';
+            aquifer_options_str  += '<option value="East Contr">East Contr</option>';
+            aquifer_options_str  += '<option value="East Salt">East Salt</option>';
+            aquifer_options_str  += '<option value="East Shore">East Shore</option>';
+            aquifer_options_str  += '<option value="Eastern Am">Eastern Am</option>';
+            aquifer_options_str  += '<option value="Eastern Ar">Eastern Ar</option>';
+            aquifer_options_str  += '<option value="Eastern Bo">Eastern Bo</option>';
+            aquifer_options_str  += '<option value="Eastern C">Eastern C</option>';
+            aquifer_options_str  += '<option value="Eastern Ca">Eastern Ca</option>';
+            aquifer_options_str  += '<option value="Eastern Ce">Eastern Ce</option>';
+            aquifer_options_str  += '<option value="Eastern Ch">Eastern Ch</option>';
+            aquifer_options_str  += '<option value="Eastern Da">Eastern Da</option>';
+            aquifer_options_str  += '<option value="Eastern De">Eastern De</option>';
+            aquifer_options_str  += '<option value="Eastern Du">Eastern Du</option>';
+            aquifer_options_str  += '<option value="Eastern El">Eastern El</option>';
+            aquifer_options_str  += '<option value="Eastern Er">Eastern Er</option>';
+            aquifer_options_str  += '<option value="Eastern Fa">Eastern Fa</option>';
+            aquifer_options_str  += '<option value="Eastern Fl">Eastern Fl</option>';
+            aquifer_options_str  += '<option value="Eastern Gh">Eastern Gh</option>';
+            aquifer_options_str  += '<option value="Eastern Gi">Eastern Gi</option>';
+            aquifer_options_str  += '<option value="Eastern Go">Eastern Go</option>';
+            aquifer_options_str  += '<option value="Eastern Gu">Eastern Gu</option>';
+            aquifer_options_str  += '<option value="Eastern Hi">Eastern Hi</option>';
+            aquifer_options_str  += '<option value="Eastern Hu">Eastern Hu</option>';
+            aquifer_options_str  += '<option value="Eastern Im">Eastern Im</option>';
+            aquifer_options_str  += '<option value="Eastern Is">Eastern Is</option>';
+            aquifer_options_str  += '<option value="Eastern Ka">Eastern Ka</option>';
+            aquifer_options_str  += '<option value="Eastern Kh">Eastern Kh</option>';
+            aquifer_options_str  += '<option value="Eastern Ko">Eastern Ko</option>';
+            aquifer_options_str  += '<option value="Eastern La">Eastern La</option>';
+            aquifer_options_str  += '<option value="Eastern Li">Eastern Li</option>';
+            aquifer_options_str  += '<option value="Eastern Lo">Eastern Lo</option>';
+            aquifer_options_str  += '<option value="Eastern Ma">Eastern Ma</option>';
+            aquifer_options_str  += '<option value="Eastern Me">Eastern Me</option>';
+            aquifer_options_str  += '<option value="Eastern Mi">Eastern Mi</option>';
+            aquifer_options_str  += '<option value="Eastern Ne">Eastern Ne</option>';
+            aquifer_options_str  += '<option value="Eastern Ot">Eastern Ot</option>';
+            aquifer_options_str  += '<option value="Eastern Pa">Eastern Pa</option>';
+            aquifer_options_str  += '<option value="Eastern Pe">Eastern Pe</option>';
+            aquifer_options_str  += '<option value="Eastern Pi">Eastern Pi</option>';
+            aquifer_options_str  += '<option value="Eastern Pl">Eastern Pl</option>';
+            aquifer_options_str  += '<option value="Eastern Po">Eastern Po</option>';
+            aquifer_options_str  += '<option value="Eastern Pr">Eastern Pr</option>';
+            aquifer_options_str  += '<option value="Eastern Qa">Eastern Qa</option>';
+            aquifer_options_str  += '<option value="Eastern Qu">Eastern Qu</option>';
+            aquifer_options_str  += '<option value="Eastern Re">Eastern Re</option>';
+            aquifer_options_str  += '<option value="Eastern Ri">Eastern Ri</option>';
+            aquifer_options_str  += '<option value="Eastern Sa">Eastern Sa</option>';
+            aquifer_options_str  += '<option value="Eastern Se">Eastern Se</option>';
+            aquifer_options_str  += '<option value="Eastern Si">Eastern Si</option>';
+            aquifer_options_str  += '<option value="Eastern So">Eastern So</option>';
+            aquifer_options_str  += '<option value="Eastern Su">Eastern Su</option>';
+            aquifer_options_str  += '<option value="Eastern Ta">Eastern Ta</option>';
+            aquifer_options_str  += '<option value="Eastern To">Eastern To</option>';
+            aquifer_options_str  += '<option value="Eastern Vi">Eastern Vi</option>';
+            aquifer_options_str  += '<option value="Eastern Wa">Eastern Wa</option>';
+            aquifer_options_str  += '<option value="Eastside L">Eastside L</option>';
+            aquifer_options_str  += '<option value="Eastside M">Eastside M</option>';
+            aquifer_options_str  += '<option value="Ebro Alluv">Ebro Alluv</option>';
+            aquifer_options_str  += '<option value="Ebro Delta">Ebro Delta</option>';
+            aquifer_options_str  += '<option value="Edwards Cr">Edwards Cr</option>';
+            aquifer_options_str  += '<option value="Edwards Pl">Edwards Pl</option>';
+            aquifer_options_str  += '<option value="Eij Basin">Eij Basin</option>';
+            aquifer_options_str  += '<option value="El Cajon V">El Cajon V</option>';
+            aquifer_options_str  += '<option value="El Cardito">El Cardito</option>';
+            aquifer_options_str  += '<option value="El Llano B">El Llano B</option>';
+            aquifer_options_str  += '<option value="El Sahuara">El Sahuara</option>';
+            aquifer_options_str  += '<option value="El Salvado">El Salvado</option>';
+            aquifer_options_str  += '<option value="Elandsbaai">Elandsbaai</option>';
+            aquifer_options_str  += '<option value="Elk City A">Elk City A</option>';
+            aquifer_options_str  += '<option value="Engle Basi">Engle Basi</option>';
+            aquifer_options_str  += '<option value="Enid Isola">Enid Isola</option>';
+            aquifer_options_str  += '<option value="Equus Beds">Equus Beds</option>';
+            aquifer_options_str  += '<option value="Escondido">Escondido</option>';
+            aquifer_options_str  += '<option value="Esfahan Ba">Esfahan Ba</option>';
+            aquifer_options_str  += '<option value="Esfandaghe">Esfandaghe</option>';
+            aquifer_options_str  += '<option value="Esfandaran">Esfandaran</option>';
+            aquifer_options_str  += '<option value="Esfarayen">Esfarayen</option>';
+            aquifer_options_str  += '<option value="Eshtehard">Eshtehard</option>';
+            aquifer_options_str  += '<option value="Espanola B">Espanola B</option>';
+            aquifer_options_str  += '<option value="Essex Clay">Essex Clay</option>';
+            aquifer_options_str  += '<option value="Estahban B">Estahban B</option>';
+            aquifer_options_str  += '<option value="Estancia B">Estancia B</option>';
+            aquifer_options_str  += '<option value="Etla Valle">Etla Valle</option>';
+            aquifer_options_str  += '<option value="Eureka and">Eureka and</option>';
+            aquifer_options_str  += '<option value="Evan Plain">Evan Plain</option>';
+            aquifer_options_str  += '<option value="Eyvanekey">Eyvanekey</option>';
+            aquifer_options_str  += '<option value="Fahliyan B">Fahliyan B</option>';
+            aquifer_options_str  += '<option value="Fall River">Fall River</option>';
+            aquifer_options_str  += '<option value="Farashband">Farashband</option>';
+            aquifer_options_str  += '<option value="Faryab Bas">Faryab Bas</option>';
+            aquifer_options_str  += '<option value="Fasa Basin">Fasa Basin</option>';
+            aquifer_options_str  += '<option value="Fedami Bas">Fedami Bas</option>';
+            aquifer_options_str  += '<option value="Ferdows Pl">Ferdows Pl</option>';
+            aquifer_options_str  += '<option value="Feyzabad P">Feyzabad P</option>';
+            aquifer_options_str  += '<option value="Fezouata O">Fezouata O</option>';
+            aquifer_options_str  += '<option value="Firuzabad">Firuzabad</option>';
+            aquifer_options_str  += '<option value="Fish Sprin">Fish Sprin</option>';
+            aquifer_options_str  += '<option value="Flint Hill">Flint Hill</option>';
+            aquifer_options_str  += '<option value="Forez Plai">Forez Plai</option>';
+            aquifer_options_str  += '<option value="Fort Bragg">Fort Bragg</option>';
+            aquifer_options_str  += '<option value="Fountain C">Fountain C</option>';
+            aquifer_options_str  += '<option value="Frenchman">Frenchman</option>';
+            aquifer_options_str  += '<option value="Fuente-de-">Fuente-de-</option>';
+            aquifer_options_str  += '<option value="Galehdar P">Galehdar P</option>';
+            aquifer_options_str  += '<option value="Galion Gla">Galion Gla</option>';
+            aquifer_options_str  += '<option value="Galisteo A">Galisteo A</option>';
+            aquifer_options_str  += '<option value="Gallatin V">Gallatin V</option>';
+            aquifer_options_str  += '<option value="Gambier Em">Gambier Em</option>';
+            aquifer_options_str  += '<option value="Gandia-Den">Gandia-Den</option>';
+            aquifer_options_str  += '<option value="Gandoman-B">Gandoman-B</option>';
+            aquifer_options_str  += '<option value="Ganuelas-M">Ganuelas-M</option>';
+            aquifer_options_str  += '<option value="Garber-Wel">Garber-Wel</option>';
+            aquifer_options_str  += '<option value="Garden Bas">Garden Bas</option>';
+            aquifer_options_str  += '<option value="Garden Val">Garden Val</option>';
+            aquifer_options_str  += '<option value="Gareh-Bygo">Gareh-Bygo</option>';
+            aquifer_options_str  += '<option value="Garmsar Ba">Garmsar Ba</option>';
+            aquifer_options_str  += '<option value="Geer Basin">Geer Basin</option>';
+            aquifer_options_str  += '<option value="Gem Valley">Gem Valley</option>';
+            aquifer_options_str  += '<option value="Gerash Bas">Gerash Bas</option>';
+            aquifer_options_str  += '<option value="Ghaap Plat">Ghaap Plat</option>';
+            aquifer_options_str  += '<option value="Gharebagh">Gharebagh</option>';
+            aquifer_options_str  += '<option value="Gharesoo-G">Gharesoo-G</option>';
+            aquifer_options_str  += '<option value="Ghir Karzi">Ghir Karzi</option>';
+            aquifer_options_str  += '<option value="Ghoharkoh">Ghoharkoh</option>';
+            aquifer_options_str  += '<option value="Ghorghi Zi">Ghorghi Zi</option>';
+            aquifer_options_str  += '<option value="Ghorveh-De">Ghorveh-De</option>';
+            aquifer_options_str  += '<option value="Gila Bend">Gila Bend</option>';
+            aquifer_options_str  += '<option value="Gila Valle">Gila Valle</option>';
+            aquifer_options_str  += '<option value="Gnangara M">Gnangara M</option>';
+            aquifer_options_str  += '<option value="Gold Flat">Gold Flat</option>';
+            aquifer_options_str  += '<option value="Goleta Bas">Goleta Bas</option>';
+            aquifer_options_str  += '<option value="Golmud All">Golmud All</option>';
+            aquifer_options_str  += '<option value="Golpayegan">Golpayegan</option>';
+            aquifer_options_str  += '<option value="Gonabad Pl">Gonabad Pl</option>';
+            aquifer_options_str  += '<option value="Gonzales-N">Gonzales-N</option>';
+            aquifer_options_str  += '<option value="Goose Cree">Goose Cree</option>';
+            aquifer_options_str  += '<option value="Goshen Val">Goshen Val</option>';
+            aquifer_options_str  += '<option value="Goshnekan">Goshnekan</option>';
+            aquifer_options_str  += '<option value="Goshute Va">Goshute Va</option>';
+            aquifer_options_str  += '<option value="Gotvand Ba">Gotvand Ba</option>';
+            aquifer_options_str  += '<option value="Grand Fork">Grand Fork</option>';
+            aquifer_options_str  += '<option value="Grande Ter">Grande Ter</option>';
+            aquifer_options_str  += '<option value="Grass Vall">Grass Vall</option>';
+            aquifer_options_str  += '<option value="Grazer Fel">Grazer Fel</option>';
+            aquifer_options_str  += '<option value="Great Bend">Great Bend</option>';
+            aquifer_options_str  += '<option value="Great Plai">Great Plai</option>';
+            aquifer_options_str  += '<option value="Great Sand">Great Sand</option>';
+            aquifer_options_str  += '<option value="Grouse Cre">Grouse Cre</option>';
+            aquifer_options_str  += '<option value="Guadalenti">Guadalenti</option>';
+            aquifer_options_str  += '<option value="Guadalupe">Guadalupe</option>';
+            aquifer_options_str  += '<option value="Guadiana V">Guadiana V</option>';
+            aquifer_options_str  += '<option value="Guaymas Va">Guaymas Va</option>';
+            aquifer_options_str  += '<option value="Guelmim Ba">Guelmim Ba</option>';
+            aquifer_options_str  += '<option value="Guerrero-Y">Guerrero-Y</option>';
+            aquifer_options_str  += '<option value="Gulgir Pla">Gulgir Pla</option>';
+            aquifer_options_str  += '<option value="Gunnedah B">Gunnedah B</option>';
+            aquifer_options_str  += '<option value="Gushi Depr">Gushi Depr</option>';
+            aquifer_options_str  += '<option value="Gypsum Hil">Gypsum Hil</option>';
+            aquifer_options_str  += '<option value="Ha Tinh Co">Ha Tinh Co</option>';
+            aquifer_options_str  += '<option value="Half Moon">Half Moon</option>';
+            aquifer_options_str  += '<option value="Halilan Ba">Halilan Ba</option>';
+            aquifer_options_str  += '<option value="Halvan Bas">Halvan Bas</option>';
+            aquifer_options_str  += '<option value="Hamedan-Ba">Hamedan-Ba</option>';
+            aquifer_options_str  += '<option value="Hamlin Val">Hamlin Val</option>';
+            aquifer_options_str  += '<option value="Hansel and">Hansel and</option>';
+            aquifer_options_str  += '<option value="Harasm Bas">Harasm Bas</option>';
+            aquifer_options_str  += '<option value="Harat Basi">Harat Basi</option>';
+            aquifer_options_str  += '<option value="Hasdo-Aran">Hasdo-Aran</option>';
+            aquifer_options_str  += '<option value="Hashtgerd">Hashtgerd</option>';
+            aquifer_options_str  += '<option value="Hassanabad">Hassanabad</option>';
+            aquifer_options_str  += '<option value="Hatfield V">Hatfield V</option>';
+            aquifer_options_str  += '<option value="Hawthorne">Hawthorne</option>';
+            aquifer_options_str  += '<option value="Heber Vall">Heber Vall</option>';
+            aquifer_options_str  += '<option value="Helena Val">Helena Val</option>';
+            aquifer_options_str  += '<option value="Hengam Bas">Hengam Bas</option>';
+            aquifer_options_str  += '<option value="Hengchun P">Hengchun P</option>';
+            aquifer_options_str  += '<option value="Hermanus C">Hermanus C</option>';
+            aquifer_options_str  += '<option value="Hertfordsh">Hertfordsh</option>';
+            aquifer_options_str  += '<option value="Hesaruiyeh">Hesaruiyeh</option>';
+            aquifer_options_str  += '<option value="Hetao Basi">Hetao Basi</option>';
+            aquifer_options_str  += '<option value="Hidalgo Aq">Hidalgo Aq</option>';
+            aquifer_options_str  += '<option value="Hill Count">Hill Count</option>';
+            aquifer_options_str  += '<option value="Hirakud Co">Hirakud Co</option>';
+            aquifer_options_str  += '<option value="Hiroshima">Hiroshima</option>';
+            aquifer_options_str  += '<option value="Hohhot Bas">Hohhot Bas</option>';
+            aquifer_options_str  += '<option value="Holbox Fra">Holbox Fra</option>';
+            aquifer_options_str  += '<option value="Hollywood">Hollywood</option>';
+            aquifer_options_str  += '<option value="Homand Bas">Homand Bas</option>';
+            aquifer_options_str  += '<option value="Honey Lake">Honey Lake</option>';
+            aquifer_options_str  += '<option value="Hot Creek">Hot Creek</option>';
+            aquifer_options_str  += '<option value="Houlong Al">Houlong Al</option>';
+            aquifer_options_str  += '<option value="Houston-Ga">Houston-Ga</option>';
+            aquifer_options_str  += '<option value="Howard Eas">Howard Eas</option>';
+            aquifer_options_str  += '<option value="Hualapai F">Hualapai F</option>';
+            aquifer_options_str  += '<option value="Hualapai V">Hualapai V</option>';
+            aquifer_options_str  += '<option value="Huatulco A">Huatulco A</option>';
+            aquifer_options_str  += '<option value="Huerva-Per">Huerva-Per</option>';
+            aquifer_options_str  += '<option value="Illinoian">Illinoian</option>';
+            aquifer_options_str  += '<option value="Imamzadeh">Imamzadeh</option>';
+            aquifer_options_str  += '<option value="Imperial V">Imperial V</option>';
+            aquifer_options_str  += '<option value="Indian Spr">Indian Spr</option>';
+            aquifer_options_str  += '<option value="Indian Wel">Indian Wel</option>';
+            aquifer_options_str  += '<option value="Interlake">Interlake</option>';
+            aquifer_options_str  += '<option value="Intermedia">Intermedia</option>';
+            aquifer_options_str  += '<option value="Iranshahr">Iranshahr</option>';
+            aquifer_options_str  += '<option value="Iroquois T">Iroquois T</option>';
+            aquifer_options_str  += '<option value="Irwin Basi">Irwin Basi</option>';
+            aquifer_options_str  += '<option value="Isin Basin">Isin Basin</option>';
+            aquifer_options_str  += '<option value="Islam Abad">Islam Abad</option>';
+            aquifer_options_str  += '<option value="Ivanhoe Pl">Ivanhoe Pl</option>';
+            aquifer_options_str  += '<option value="Ivanhoe an">Ivanhoe an</option>';
+            aquifer_options_str  += '<option value="Ivanpah Va">Ivanpah Va</option>';
+            aquifer_options_str  += '<option value="Izad Khast">Izad Khast</option>';
+            aquifer_options_str  += '<option value="Izeh Plain">Izeh Plain</option>';
+            aquifer_options_str  += '<option value="Jackson Ho">Jackson Ho</option>';
+            aquifer_options_str  += '<option value="Jacumba Va">Jacumba Va</option>';
+            aquifer_options_str  += '<option value="Jaghin-Tok">Jaghin-Tok</option>';
+            aquifer_options_str  += '<option value="Jahrom Bas">Jahrom Bas</option>';
+            aquifer_options_str  += '<option value="Jajarm Pla">Jajarm Pla</option>';
+            aquifer_options_str  += '<option value="Jam Basin">Jam Basin</option>';
+            aquifer_options_str  += '<option value="Jamiltepec">Jamiltepec</option>';
+            aquifer_options_str  += '<option value="Jangal Pla">Jangal Pla</option>';
+            aquifer_options_str  += '<option value="Javim Bana">Javim Bana</option>';
+            aquifer_options_str  += '<option value="Jayezan Ba">Jayezan Ba</option>';
+            aquifer_options_str  += '<option value="Jerez Aqui">Jerez Aqui</option>';
+            aquifer_options_str  += '<option value="Jhonggang">Jhonggang</option>';
+            aquifer_options_str  += '<option value="Jianghan P">Jianghan P</option>';
+            aquifer_options_str  += '<option value="Jiangsu Co">Jiangsu Co</option>';
+            aquifer_options_str  += '<option value="Jining Are">Jining Are</option>';
+            aquifer_options_str  += '<option value="Jiroft Pla">Jiroft Pla</option>';
+            aquifer_options_str  += '<option value="Jovin Plai">Jovin Plai</option>';
+            aquifer_options_str  += '<option value="Juab Valle">Juab Valle</option>';
+            aquifer_options_str  += '<option value="Jumilla-Vi">Jumilla-Vi</option>';
+            aquifer_options_str  += '<option value="Kadkan Bas">Kadkan Bas</option>';
+            aquifer_options_str  += '<option value="Kafehtaghe">Kafehtaghe</option>';
+            aquifer_options_str  += '<option value="Kahorestan">Kahorestan</option>';
+            aquifer_options_str  += '<option value="Kahria Aqu">Kahria Aqu</option>';
+            aquifer_options_str  += '<option value="Kaikoura P">Kaikoura P</option>';
+            aquifer_options_str  += '<option value="Kalacho Pl">Kalacho Pl</option>';
+            aquifer_options_str  += '<option value="Kamfruz Al">Kamfruz Al</option>';
+            aquifer_options_str  += '<option value="Kamyaran P">Kamyaran P</option>';
+            aquifer_options_str  += '<option value="Kangavar A">Kangavar A</option>';
+            aquifer_options_str  += '<option value="Kashan Pla">Kashan Pla</option>';
+            aquifer_options_str  += '<option value="Kashmar-Ba">Kashmar-Ba</option>';
+            aquifer_options_str  += '<option value="Kavar and">Kavar and</option>';
+            aquifer_options_str  += '<option value="Kavir -e A">Kavir -e A</option>';
+            aquifer_options_str  += '<option value="Kavir -e S">Kavir -e S</option>';
+            aquifer_options_str  += '<option value="Kavir Alla">Kavir Alla</option>';
+            aquifer_options_str  += '<option value="Kavir Dara">Kavir Dara</option>';
+            aquifer_options_str  += '<option value="Kavir Haj">Kavir Haj</option>';
+            aquifer_options_str  += '<option value="Kavir Nama">Kavir Nama</option>';
+            aquifer_options_str  += '<option value="Kavir Qatr">Kavir Qatr</option>';
+            aquifer_options_str  += '<option value="Kaweah Bas">Kaweah Bas</option>';
+            aquifer_options_str  += '<option value="Kazanlak K">Kazanlak K</option>';
+            aquifer_options_str  += '<option value="Kazeroun P">Kazeroun P</option>';
+            aquifer_options_str  += '<option value="Keep River">Keep River</option>';
+            aquifer_options_str  += '<option value="Kenwood Va">Kenwood Va</option>';
+            aquifer_options_str  += '<option value="Kerala Ter">Kerala Ter</option>';
+            aquifer_options_str  += '<option value="Kerman-Bag">Kerman-Bag</option>';
+            aquifer_options_str  += '<option value="Kermanshah">Kermanshah</option>';
+            aquifer_options_str  += '<option value="Kern River">Kern River</option>';
+            aquifer_options_str  += '<option value="Khafr Basi">Khafr Basi</option>';
+            aquifer_options_str  += '<option value="Khane Ket">Khane Ket</option>';
+            aquifer_options_str  += '<option value="Khanmirza">Khanmirza</option>';
+            aquifer_options_str  += '<option value="Khash Aqui">Khash Aqui</option>';
+            aquifer_options_str  += '<option value="Khesht Pla">Khesht Pla</option>';
+            aquifer_options_str  += '<option value="Khezri Pla">Khezri Pla</option>';
+            aquifer_options_str  += '<option value="Khir Plain">Khir Plain</option>';
+            aquifer_options_str  += '<option value="Khomein Ba">Khomein Ba</option>';
+            aquifer_options_str  += '<option value="Khor-Fakhr">Khor-Fakhr</option>';
+            aquifer_options_str  += '<option value="Khormoj Ba">Khormoj Ba</option>';
+            aquifer_options_str  += '<option value="Khosuye-Ha">Khosuye-Ha</option>';
+            aquifer_options_str  += '<option value="Kings Basi">Kings Basi</option>';
+            aquifer_options_str  += '<option value="Kinokawa V">Kinokawa V</option>';
+            aquifer_options_str  += '<option value="Kladno-Rak">Kladno-Rak</option>';
+            aquifer_options_str  += '<option value="Klamath Ri">Klamath Ri</option>';
+            aquifer_options_str  += '<option value="Klamath Va">Klamath Va</option>';
+            aquifer_options_str  += '<option value="Knox Creek">Knox Creek</option>';
+            aquifer_options_str  += '<option value="Kobeh Vall">Kobeh Vall</option>';
+            aquifer_options_str  += '<option value="Komijan Aq">Komijan Aq</option>';
+            aquifer_options_str  += '<option value="Kongque Pi">Kongque Pi</option>';
+            aquifer_options_str  += '<option value="Koohpayeh">Koohpayeh</option>';
+            aquifer_options_str  += '<option value="Kootenai V">Kootenai V</option>';
+            aquifer_options_str  += '<option value="Kordi Shir">Kordi Shir</option>';
+            aquifer_options_str  += '<option value="Kordkandi-">Kordkandi-</option>';
+            aquifer_options_str  += '<option value="Korin Basi">Korin Basi</option>';
+            aquifer_options_str  += '<option value="Koriyan Ba">Koriyan Ba</option>';
+            aquifer_options_str  += '<option value="Korron Bas">Korron Bas</option>';
+            aquifer_options_str  += '<option value="Kouhbanan">Kouhbanan</option>';
+            aquifer_options_str  += '<option value="Kozhikkode">Kozhikkode</option>';
+            aquifer_options_str  += '<option value="Kristianst">Kristianst</option>';
+            aquifer_options_str  += '<option value="Krsko-Brez">Krsko-Brez</option>';
+            aquifer_options_str  += '<option value="Ktaoua Oas">Ktaoua Oas</option>';
+            aquifer_options_str  += '<option value="Kuhdasht P">Kuhdasht P</option>';
+            aquifer_options_str  += '<option value="Kunming Ur">Kunming Ur</option>';
+            aquifer_options_str  += '<option value="Kurnool Ba">Kurnool Ba</option>';
+            aquifer_options_str  += '<option value="Kuzuryu Ba">Kuzuryu Ba</option>';
+            aquifer_options_str  += '<option value="Kyoto Basi">Kyoto Basi</option>';
+            aquifer_options_str  += '<option value="La Blanca">La Blanca</option>';
+            aquifer_options_str  += '<option value="La Paz Coa">La Paz Coa</option>';
+            aquifer_options_str  += '<option value="La Plana d">La Plana d</option>';
+            aquifer_options_str  += '<option value="La Posa Pl">La Posa Pl</option>';
+            aquifer_options_str  += '<option value="La Vinilla">La Vinilla</option>';
+            aquifer_options_str  += '<option value="La Yarada">La Yarada</option>';
+            aquifer_options_str  += '<option value="Lachlan Al">Lachlan Al</option>';
+            aquifer_options_str  += '<option value="Ladiz Basi">Ladiz Basi</option>';
+            aquifer_options_str  += '<option value="Lafayette">Lafayette</option>';
+            aquifer_options_str  += '<option value="Laguna de">Laguna de</option>';
+            aquifer_options_str  += '<option value="Lahontan V">Lahontan V</option>';
+            aquifer_options_str  += '<option value="Laidley Su">Laidley Su</option>';
+            aquifer_options_str  += '<option value="Laizhou Co">Laizhou Co</option>';
+            aquifer_options_str  += '<option value="Lajas Vall">Lajas Vall</option>';
+            aquifer_options_str  += '<option value="Lake Frome">Lake Frome</option>';
+            aquifer_options_str  += '<option value="Lake Mohav">Lake Mohav</option>';
+            aquifer_options_str  += '<option value="Lake Valle">Lake Valle</option>';
+            aquifer_options_str  += '<option value="Lamerd Pla">Lamerd Pla</option>';
+            aquifer_options_str  += '<option value="Lampang Ba">Lampang Ba</option>';
+            aquifer_options_str  += '<option value="Lampazos V">Lampazos V</option>';
+            aquifer_options_str  += '<option value="Landes Pla">Landes Pla</option>';
+            aquifer_options_str  += '<option value="Lannemezan">Lannemezan</option>';
+            aquifer_options_str  += '<option value="Lanyang Pl">Lanyang Pl</option>';
+            aquifer_options_str  += '<option value="Lanzhou Va">Lanzhou Va</option>';
+            aquifer_options_str  += '<option value="Laramie Ba">Laramie Ba</option>';
+            aquifer_options_str  += '<option value="Las Vegas">Las Vegas</option>';
+            aquifer_options_str  += '<option value="Lash Basin">Lash Basin</option>';
+            aquifer_options_str  += '<option value="Latrobe Va">Latrobe Va</option>';
+            aquifer_options_str  += '<option value="Leadville">Leadville</option>';
+            aquifer_options_str  += '<option value="Leibnitzer">Leibnitzer</option>';
+            aquifer_options_str  += '<option value="Lemhi Vall">Lemhi Vall</option>';
+            aquifer_options_str  += '<option value="Lenjanat B">Lenjanat B</option>';
+            aquifer_options_str  += '<option value="Letaba Low">Letaba Low</option>';
+            aquifer_options_str  += '<option value="Lhasa Vall">Lhasa Vall</option>';
+            aquifer_options_str  += '<option value="Lida Valle">Lida Valle</option>';
+            aquifer_options_str  += '<option value="Lillo-Quin">Lillo-Quin</option>';
+            aquifer_options_str  += '<option value="Limache Aq">Limache Aq</option>';
+            aquifer_options_str  += '<option value="Limari Bas">Limari Bas</option>';
+            aquifer_options_str  += '<option value="Limmat Val">Limmat Val</option>';
+            aquifer_options_str  += '<option value="Limpopo Pl">Limpopo Pl</option>';
+            aquifer_options_str  += '<option value="Lincolnshi">Lincolnshi</option>';
+            aquifer_options_str  += '<option value="Linfen Bas">Linfen Bas</option>';
+            aquifer_options_str  += '<option value="Lipan Flat">Lipan Flat</option>';
+            aquifer_options_str  += '<option value="Lishtar Ba">Lishtar Ba</option>';
+            aquifer_options_str  += '<option value="Little Bit">Little Bit</option>';
+            aquifer_options_str  += '<option value="Little Chi">Little Chi</option>';
+            aquifer_options_str  += '<option value="Little Lak">Little Lak</option>';
+            aquifer_options_str  += '<option value="Little Los">Little Los</option>';
+            aquifer_options_str  += '<option value="Little Spo">Little Spo</option>';
+            aquifer_options_str  += '<option value="Livermore">Livermore</option>';
+            aquifer_options_str  += '<option value="Ljubljana">Ljubljana</option>';
+            aquifer_options_str  += '<option value="Llagas Are">Llagas Are</option>';
+            aquifer_options_str  += '<option value="Lo Orozco">Lo Orozco</option>';
+            aquifer_options_str  += '<option value="Lo Ovalle">Lo Ovalle</option>';
+            aquifer_options_str  += '<option value="Lobo Flat">Lobo Flat</option>';
+            aquifer_options_str  += '<option value="Lochiel Lo">Lochiel Lo</option>';
+            aquifer_options_str  += '<option value="Logar Aqui">Logar Aqui</option>';
+            aquifer_options_str  += '<option value="Lolo-Bitte">Lolo-Bitte</option>';
+            aquifer_options_str  += '<option value="Lom- Pleve">Lom- Pleve</option>';
+            aquifer_options_str  += '<option value="Lonesome a">Lonesome a</option>';
+            aquifer_options_str  += '<option value="Long Islan">Long Islan</option>';
+            aquifer_options_str  += '<option value="Long Valle">Long Valle</option>';
+            aquifer_options_str  += '<option value="Longford T">Longford T</option>';
+            aquifer_options_str  += '<option value="Lordsburg">Lordsburg</option>';
+            aquifer_options_str  += '<option value="Loreto Aqu">Loreto Aqu</option>';
+            aquifer_options_str  += '<option value="Los Molino">Los Molino</option>';
+            aquifer_options_str  += '<option value="Los Naranj">Los Naranj</option>';
+            aquifer_options_str  += '<option value="Lower Acon">Lower Acon</option>';
+            aquifer_options_str  += '<option value="Lower Amar">Lower Amar</option>';
+            aquifer_options_str  += '<option value="Lower Arka">Lower Arka</option>';
+            aquifer_options_str  += '<option value="Lower Atha">Lower Atha</option>';
+            aquifer_options_str  += '<option value="Lower Borr">Lower Borr</option>';
+            aquifer_options_str  += '<option value="Lower Coas">Lower Coas</option>';
+            aquifer_options_str  += '<option value="Lower Copi">Lower Copi</option>';
+            aquifer_options_str  += '<option value="Lower Fort">Lower Fort</option>';
+            aquifer_options_str  += '<option value="Lower Fras">Lower Fras</option>';
+            aquifer_options_str  += '<option value="Lower Gasc">Lower Gasc</option>';
+            aquifer_options_str  += '<option value="Lower Gila">Lower Gila</option>';
+            aquifer_options_str  += '<option value="Lower Herb">Lower Herb</option>';
+            aquifer_options_str  += '<option value="Lower Kabo">Lower Kabo</option>';
+            aquifer_options_str  += '<option value="Lower Klam">Lower Klam</option>';
+            aquifer_options_str  += '<option value="Lower La L">Lower La L</option>';
+            aquifer_options_str  += '<option value="Lower Liao">Lower Liao</option>';
+            aquifer_options_str  += '<option value="Lower Lime">Lower Lime</option>';
+            aquifer_options_str  += '<option value="Lower Mead">Lower Mead</option>';
+            aquifer_options_str  += '<option value="Lower Moro">Lower Moro</option>';
+            aquifer_options_str  += '<option value="Lower Mur">Lower Mur</option>';
+            aquifer_options_str  += '<option value="Lower Nowb">Lower Nowb</option>';
+            aquifer_options_str  += '<option value="Lower Qeyd">Lower Qeyd</option>';
+            aquifer_options_str  += '<option value="Lower Rio">Lower Rio</option>';
+            aquifer_options_str  += '<option value="Lower Sant">Lower Sant</option>';
+            aquifer_options_str  += '<option value="Lower Sous">Lower Sous</option>';
+            aquifer_options_str  += '<option value="Lower Wait">Lower Wait</option>';
+            aquifer_options_str  += '<option value="Lower Walk">Lower Walk</option>';
+            aquifer_options_str  += '<option value="Lund Subar">Lund Subar</option>';
+            aquifer_options_str  += '<option value="Lyonnais a">Lyonnais a</option>';
+            aquifer_options_str  += '<option value="Madeline P">Madeline P</option>';
+            aquifer_options_str  += '<option value="Madera Bas">Madera Bas</option>';
+            aquifer_options_str  += '<option value="Madhupur T">Madhupur T</option>';
+            aquifer_options_str  += '<option value="Madison Aq">Madison Aq</option>';
+            aquifer_options_str  += '<option value="Madrid-Tal">Madrid-Tal</option>';
+            aquifer_options_str  += '<option value="Mahabad Pl">Mahabad Pl</option>';
+            aquifer_options_str  += '<option value="Mahanadi B">Mahanadi B</option>';
+            aquifer_options_str  += '<option value="Mahanadi D">Mahanadi D</option>';
+            aquifer_options_str  += '<option value="Mahidasht">Mahidasht</option>';
+            aquifer_options_str  += '<option value="Main Basin">Main Basin</option>';
+            aquifer_options_str  += '<option value="Mal-Khalif">Mal-Khalif</option>';
+            aquifer_options_str  += '<option value="Malad Vall">Malad Vall</option>';
+            aquifer_options_str  += '<option value="Malahat Ba">Malahat Ba</option>';
+            aquifer_options_str  += '<option value="Malayer Aq">Malayer Aq</option>';
+            aquifer_options_str  += '<option value="Malekan Aq">Malekan Aq</option>';
+            aquifer_options_str  += '<option value="Malm Valan">Malm Valan</option>';
+            aquifer_options_str  += '<option value="Malwa Plat">Malwa Plat</option>';
+            aquifer_options_str  += '<option value="Mancha Occ">Mancha Occ</option>';
+            aquifer_options_str  += '<option value="Mancha Ori">Mancha Ori</option>';
+            aquifer_options_str  += '<option value="Manetin Ba">Manetin Ba</option>';
+            aquifer_options_str  += '<option value="Mangaluru">Mangaluru</option>';
+            aquifer_options_str  += '<option value="Mantinea F">Mantinea F</option>';
+            aquifer_options_str  += '<option value="Manujan Ba">Manujan Ba</option>';
+            aquifer_options_str  += '<option value="Maragheh-B">Maragheh-B</option>';
+            aquifer_options_str  += '<option value="Marana-Cas">Marana-Cas</option>';
+            aquifer_options_str  += '<option value="Marand Pla">Marand Pla</option>';
+            aquifer_options_str  += '<option value="Marbella-E">Marbella-E</option>';
+            aquifer_options_str  += '<option value="Maricopa-S">Maricopa-S</option>';
+            aquifer_options_str  += '<option value="Marsh Cree">Marsh Cree</option>';
+            aquifer_options_str  += '<option value="Marsh Vall">Marsh Vall</option>';
+            aquifer_options_str  += '<option value="Marvast Ba">Marvast Ba</option>';
+            aquifer_options_str  += '<option value="Marvdasht">Marvdasht</option>';
+            aquifer_options_str  += '<option value="Marveshkan">Marveshkan</option>';
+            aquifer_options_str  += '<option value="Maryland W">Maryland W</option>';
+            aquifer_options_str  += '<option value="Mason Vall">Mason Vall</option>';
+            aquifer_options_str  += '<option value="Matanza-Ri">Matanza-Ri</option>';
+            aquifer_options_str  += '<option value="Mazapil an">Mazapil an</option>';
+            aquifer_options_str  += '<option value="Meacham Aq">Meacham Aq</option>';
+            aquifer_options_str  += '<option value="Mehraban P">Mehraban P</option>';
+            aquifer_options_str  += '<option value="Mehrgerd S">Mehrgerd S</option>';
+            aquifer_options_str  += '<option value="Mendez - S">Mendez - S</option>';
+            aquifer_options_str  += '<option value="Merced Bas">Merced Bas</option>';
+            aquifer_options_str  += '<option value="Mercury Va">Mercury Va</option>';
+            aquifer_options_str  += '<option value="Mesilla Va">Mesilla Va</option>';
+            aquifer_options_str  += '<option value="Mesilla-Co">Mesilla-Co</option>';
+            aquifer_options_str  += '<option value="Mexicali V">Mexicali V</option>';
+            aquifer_options_str  += '<option value="Meymand Aq">Meymand Aq</option>';
+            aquifer_options_str  += '<option value="Meymeh Pla">Meymeh Pla</option>';
+            aquifer_options_str  += '<option value="Mezguita O">Mezguita O</option>';
+            aquifer_options_str  += '<option value="Mhamid Oas">Mhamid Oas</option>';
+            aquifer_options_str  += '<option value="Miahuatlan">Miahuatlan</option>';
+            aquifer_options_str  += '<option value="Miami Basi">Miami Basi</option>';
+            aquifer_options_str  += '<option value="Miandarban">Miandarban</option>';
+            aquifer_options_str  += '<option value="Mianrahan">Mianrahan</option>';
+            aquifer_options_str  += '<option value="Michigan B">Michigan B</option>';
+            aquifer_options_str  += '<option value="Mid-Waitak">Mid-Waitak</option>';
+            aquifer_options_str  += '<option value="Middle Aco">Middle Aco</option>';
+            aquifer_options_str  += '<option value="Middle Cha">Middle Cha</option>';
+            aquifer_options_str  += '<option value="Middle Cop">Middle Cop</option>';
+            aquifer_options_str  += '<option value="Middle Gan">Middle Gan</option>';
+            aquifer_options_str  += '<option value="Middle Tat">Middle Tat</option>';
+            aquifer_options_str  += '<option value="Middle Yel">Middle Yel</option>';
+            aquifer_options_str  += '<option value="Middle-Upp">Middle-Upp</option>';
+            aquifer_options_str  += '<option value="Milford-Bl">Milford-Bl</option>';
+            aquifer_options_str  += '<option value="Milk River">Milk River</option>';
+            aquifer_options_str  += '<option value="Mill Creek">Mill Creek</option>';
+            aquifer_options_str  += '<option value="Mimbres Ba">Mimbres Ba</option>';
+            aquifer_options_str  += '<option value="Mimosa Syn">Mimosa Syn</option>';
+            aquifer_options_str  += '<option value="Minab Plai">Minab Plai</option>';
+            aquifer_options_str  += '<option value="Minqin Bas">Minqin Bas</option>';
+            aquifer_options_str  += '<option value="Mioplioqua">Mioplioqua</option>';
+            aquifer_options_str  += '<option value="Mission Va">Mission Va</option>';
+            aquifer_options_str  += '<option value="Missionary">Missionary</option>';
+            aquifer_options_str  += '<option value="Mississipp">Mississipp</option>';
+            aquifer_options_str  += '<option value="Mitchell P">Mitchell P</option>';
+            aquifer_options_str  += '<option value="MiyanAb Sh">MiyanAb Sh</option>';
+            aquifer_options_str  += '<option value="Mobarak Ab">Mobarak Ab</option>';
+            aquifer_options_str  += '<option value="Mobarakiye">Mobarakiye</option>';
+            aquifer_options_str  += '<option value="Modesto Ba">Modesto Ba</option>';
+            aquifer_options_str  += '<option value="Mohammad A">Mohammad A</option>';
+            aquifer_options_str  += '<option value="Mojave Bas">Mojave Bas</option>';
+            aquifer_options_str  += '<option value="Mokhtaran">Mokhtaran</option>';
+            aquifer_options_str  += '<option value="Mond Basin">Mond Basin</option>';
+            aquifer_options_str  += '<option value="Mons Sedim">Mons Sedim</option>';
+            aquifer_options_str  += '<option value="Montecito">Montecito</option>';
+            aquifer_options_str  += '<option value="Monterrey">Monterrey</option>';
+            aquifer_options_str  += '<option value="Moor Limes">Moor Limes</option>';
+            aquifer_options_str  += '<option value="Moraleja A">Moraleja A</option>';
+            aquifer_options_str  += '<option value="Motril-Sal">Motril-Sal</option>';
+            aquifer_options_str  += '<option value="Moulton Va">Moulton Va</option>';
+            aquifer_options_str  += '<option value="Mount Vern">Mount Vern</option>';
+            aquifer_options_str  += '<option value="Mountain H">Mountain H</option>';
+            aquifer_options_str  += '<option value="Mud Lake">Mud Lake</option>';
+            aquifer_options_str  += '<option value="Mud Meadow">Mud Meadow</option>';
+            aquifer_options_str  += '<option value="Muddy Rive">Muddy Rive</option>';
+            aquifer_options_str  += '<option value="Mulege Aqu">Mulege Aqu</option>';
+            aquifer_options_str  += '<option value="Mulgildie">Mulgildie</option>';
+            aquifer_options_str  += '<option value="Mulgrave A">Mulgrave A</option>';
+            aquifer_options_str  += '<option value="Murchehkho">Murchehkho</option>';
+            aquifer_options_str  += '<option value="Muscatatuc">Muscatatuc</option>';
+            aquifer_options_str  += '<option value="Muteh Basi">Muteh Basi</option>';
+            aquifer_options_str  += '<option value="Myalup and">Myalup and</option>';
+            aquifer_options_str  += '<option value="Myghan Bas">Myghan Bas</option>';
+            aquifer_options_str  += '<option value="Naein Basi">Naein Basi</option>';
+            aquifer_options_str  += '<option value="Nahavand P">Nahavand P</option>';
+            aquifer_options_str  += '<option value="Namakkal F">Namakkal F</option>';
+            aquifer_options_str  += '<option value="Nanaimo Lo">Nanaimo Lo</option>';
+            aquifer_options_str  += '<option value="Nanchuan A">Nanchuan A</option>';
+            aquifer_options_str  += '<option value="Nanyang Ba">Nanyang Ba</option>';
+            aquifer_options_str  += '<option value="Napa Valle">Napa Valle</option>';
+            aquifer_options_str  += '<option value="Napanee Li">Napanee Li</option>';
+            aquifer_options_str  += '<option value="Naqadeh Pl">Naqadeh Pl</option>';
+            aquifer_options_str  += '<option value="Nara Basin">Nara Basin</option>';
+            aquifer_options_str  += '<option value="Narbonne B">Narbonne B</option>';
+            aquifer_options_str  += '<option value="Narimani B">Narimani B</option>';
+            aquifer_options_str  += '<option value="Navidad-Po">Navidad-Po</option>';
+            aquifer_options_str  += '<option value="Nayband Ba">Nayband Ba</option>';
+            aquifer_options_str  += '<option value="Nehbandan">Nehbandan</option>';
+            aquifer_options_str  += '<option value="New Brunsw">New Brunsw</option>';
+            aquifer_options_str  += '<option value="New Hampsh">New Hampsh</option>';
+            aquifer_options_str  += '<option value="New Jersey">New Jersey</option>';
+            aquifer_options_str  += '<option value="Newcastle">Newcastle</option>';
+            aquifer_options_str  += '<option value="Neyriz Pla">Neyriz Pla</option>';
+            aquifer_options_str  += '<option value="Niagara Pe">Niagara Pe</option>';
+            aquifer_options_str  += '<option value="Niles Cone">Niles Cone</option>';
+            aquifer_options_str  += '<option value="Nochixtlan">Nochixtlan</option>';
+            aquifer_options_str  += '<option value="Nodej Basi">Nodej Basi</option>';
+            aquifer_options_str  += '<option value="Norabad Ba">Norabad Ba</option>';
+            aquifer_options_str  += '<option value="Norfolk Ch">Norfolk Ch</option>';
+            aquifer_options_str  += '<option value="Norman Upl">Norman Upl</option>';
+            aquifer_options_str  += '<option value="North Amer">North Amer</option>';
+            aquifer_options_str  += '<option value="North Caro">North Caro</option>';
+            aquifer_options_str  += '<option value="North Chia">North Chia</option>';
+            aquifer_options_str  += '<option value="North Okan">North Okan</option>';
+            aquifer_options_str  += '<option value="North Rewa">North Rewa</option>';
+            aquifer_options_str  += '<option value="North San">North San</option>';
+            aquifer_options_str  += '<option value="North Seel">North Seel</option>';
+            aquifer_options_str  += '<option value="North West">North West</option>';
+            aquifer_options_str  += '<option value="North Yuba">North Yuba</option>';
+            aquifer_options_str  += '<option value="North-cent">North-cent</option>';
+            aquifer_options_str  += '<option value="Northcentr">Northcentr</option>';
+            aquifer_options_str  += '<option value="Northeast">Northeast</option>';
+            aquifer_options_str  += '<option value="Northeaste">Northeaste</option>';
+            aquifer_options_str  += '<option value="Northern A">Northern A</option>';
+            aquifer_options_str  += '<option value="Northern C">Northern C</option>';
+            aquifer_options_str  += '<option value="Northern D">Northern D</option>';
+            aquifer_options_str  += '<option value="Northern E">Northern E</option>';
+            aquifer_options_str  += '<option value="Northern G">Northern G</option>';
+            aquifer_options_str  += '<option value="Northern H">Northern H</option>';
+            aquifer_options_str  += '<option value="Northern J">Northern J</option>';
+            aquifer_options_str  += '<option value="Northern K">Northern K</option>';
+            aquifer_options_str  += '<option value="Northern L">Northern L</option>';
+            aquifer_options_str  += '<option value="Northern M">Northern M</option>';
+            aquifer_options_str  += '<option value="Northern N">Northern N</option>';
+            aquifer_options_str  += '<option value="Northern P">Northern P</option>';
+            aquifer_options_str  += '<option value="Northern Q">Northern Q</option>';
+            aquifer_options_str  += '<option value="Northern R">Northern R</option>';
+            aquifer_options_str  += '<option value="Northern S">Northern S</option>';
+            aquifer_options_str  += '<option value="Northern T">Northern T</option>';
+            aquifer_options_str  += '<option value="Northern V">Northern V</option>';
+            aquifer_options_str  += '<option value="Northwest">Northwest</option>';
+            aquifer_options_str  += '<option value="Northweste">Northweste</option>';
+            aquifer_options_str  += '<option value="Nosrat Aba">Nosrat Aba</option>';
+            aquifer_options_str  += '<option value="Nurabad Ma">Nurabad Ma</option>';
+            aquifer_options_str  += '<option value="Oak Ridges">Oak Ridges</option>';
+            aquifer_options_str  += '<option value="Ocala Upli">Ocala Upli</option>';
+            aquifer_options_str  += '<option value="Odessa Sub">Odessa Sub</option>';
+            aquifer_options_str  += '<option value="Odra Gate">Odra Gate</option>';
+            aquifer_options_str  += '<option value="Ogden Vall">Ogden Vall</option>';
+            aquifer_options_str  += '<option value="Oja Alluvi">Oja Alluvi</option>';
+            aquifer_options_str  += '<option value="Ojai Basin">Ojai Basin</option>';
+            aquifer_options_str  += '<option value="Ojocalient">Ojocalient</option>';
+            aquifer_options_str  += '<option value="Ojos Negro">Ojos Negro</option>';
+            aquifer_options_str  += '<option value="Okanagan L">Okanagan L</option>';
+            aquifer_options_str  += '<option value="Okefenokee">Okefenokee</option>';
+            aquifer_options_str  += '<option value="Oliver Sub">Oliver Sub</option>';
+            aquifer_options_str  += '<option value="Orange Cou">Orange Cou</option>';
+            aquifer_options_str  += '<option value="Orcheta Re">Orcheta Re</option>';
+            aquifer_options_str  += '<option value="Orizaba Ba">Orizaba Ba</option>';
+            aquifer_options_str  += '<option value="Oropesa Pl">Oropesa Pl</option>';
+            aquifer_options_str  += '<option value="Orzooiyeh">Orzooiyeh</option>';
+            aquifer_options_str  += '<option value="Osage Plai">Osage Plai</option>';
+            aquifer_options_str  += '<option value="Osaka Plai">Osaka Plai</option>';
+            aquifer_options_str  += '<option value="Osoyoos Aq">Osoyoos Aq</option>';
+            aquifer_options_str  += '<option value="Ostuta Aqu">Ostuta Aqu</option>';
+            aquifer_options_str  += '<option value="Otava and">Otava and</option>';
+            aquifer_options_str  += '<option value="Ozark Plat">Ozark Plat</option>';
+            aquifer_options_str  += '<option value="Pahrump Va">Pahrump Va</option>';
+            aquifer_options_str  += '<option value="Pahsimeroi">Pahsimeroi</option>';
+            aquifer_options_str  += '<option value="Pahvant Va">Pahvant Va</option>';
+            aquifer_options_str  += '<option value="Pajaro Val">Pajaro Val</option>';
+            aquifer_options_str  += '<option value="Palakkad G">Palakkad G</option>';
+            aquifer_options_str  += '<option value="Palen and">Palen and</option>';
+            aquifer_options_str  += '<option value="Palo Verde">Palo Verde</option>';
+            aquifer_options_str  += '<option value="Palomas Ba">Palomas Ba</option>';
+            aquifer_options_str  += '<option value="Palouse Ba">Palouse Ba</option>';
+            aquifer_options_str  += '<option value="Palouse Sl">Palouse Sl</option>';
+            aquifer_options_str  += '<option value="Pampa del">Pampa del</option>';
+            aquifer_options_str  += '<option value="Panoche Va">Panoche Va</option>';
+            aquifer_options_str  += '<option value="Papaghni B">Papaghni B</option>';
+            aquifer_options_str  += '<option value="Papaloapan">Papaloapan</option>';
+            aquifer_options_str  += '<option value="Paradise V">Paradise V</option>';
+            aquifer_options_str  += '<option value="Parker Val">Parker Val</option>';
+            aquifer_options_str  += '<option value="Parowan Va">Parowan Va</option>';
+            aquifer_options_str  += '<option value="Paskapoo-S">Paskapoo-S</option>';
+            aquifer_options_str  += '<option value="Pauma Vall">Pauma Vall</option>';
+            aquifer_options_str  += '<option value="Payette Va">Payette Va</option>';
+            aquifer_options_str  += '<option value="Pearl and">Pearl and</option>';
+            aquifer_options_str  += '<option value="Pecos Vall">Pecos Vall</option>';
+            aquifer_options_str  += '<option value="Peedee and">Peedee and</option>';
+            aquifer_options_str  += '<option value="Pend Oriel">Pend Oriel</option>';
+            aquifer_options_str  += '<option value="Penoyer Va">Penoyer Va</option>';
+            aquifer_options_str  += '<option value="Perote-Zal">Perote-Zal</option>';
+            aquifer_options_str  += '<option value="Petaluma V">Petaluma V</option>';
+            aquifer_options_str  += '<option value="Peumo-Pich">Peumo-Pich</option>';
+            aquifer_options_str  += '<option value="Piceance B">Piceance B</option>';
+            aquifer_options_str  += '<option value="Pilot Vall">Pilot Vall</option>';
+            aquifer_options_str  += '<option value="Pilsen Bas">Pilsen Bas</option>';
+            aquifer_options_str  += '<option value="Pine Valle">Pine Valle</option>';
+            aquifer_options_str  += '<option value="Pingtung P">Pingtung P</option>';
+            aquifer_options_str  += '<option value="Pino and C">Pino and C</option>';
+            aquifer_options_str  += '<option value="Pir-e-Sohr">Pir-e-Sohr</option>';
+            aquifer_options_str  += '<option value="Pirie Basi">Pirie Basi</option>';
+            aquifer_options_str  += '<option value="Pittsburg">Pittsburg</option>';
+            aquifer_options_str  += '<option value="Playas Val">Playas Val</option>';
+            aquifer_options_str  += '<option value="Pleasant V">Pleasant V</option>';
+            aquifer_options_str  += '<option value="Pliocuater">Pliocuater</option>';
+            aquifer_options_str  += '<option value="Plymouth-C">Plymouth-C</option>';
+            aquifer_options_str  += '<option value="Pockmarked">Pockmarked</option>';
+            aquifer_options_str  += '<option value="Polda Basi">Polda Basi</option>';
+            aquifer_options_str  += '<option value="Pomfret-Ve">Pomfret-Ve</option>';
+            aquifer_options_str  += '<option value="Poolowanna">Poolowanna</option>';
+            aquifer_options_str  += '<option value="Popeto Aqu">Popeto Aqu</option>';
+            aquifer_options_str  += '<option value="Porbander">Porbander</option>';
+            aquifer_options_str  += '<option value="Poway Vall">Poway Vall</option>';
+            aquifer_options_str  += '<option value="Powder Riv">Powder Riv</option>';
+            aquifer_options_str  += '<option value="Poza Rica">Poza Rica</option>';
+            aquifer_options_str  += '<option value="Presidio-R">Presidio-R</option>';
+            aquifer_options_str  += '<option value="Promontory">Promontory</option>';
+            aquifer_options_str  += '<option value="Proserpine">Proserpine</option>';
+            aquifer_options_str  += '<option value="Puangue Aq">Puangue Aq</option>';
+            aquifer_options_str  += '<option value="Puerto Mad">Puerto Mad</option>';
+            aquifer_options_str  += '<option value="Puerto Ric">Puerto Ric</option>';
+            aquifer_options_str  += '<option value="Qabr-e Kik">Qabr-e Kik</option>';
+            aquifer_options_str  += '<option value="Qaen Aquif">Qaen Aquif</option>';
+            aquifer_options_str  += '<option value="Qatruiyeh">Qatruiyeh</option>';
+            aquifer_options_str  += '<option value="Qom Kahak">Qom Kahak</option>';
+            aquifer_options_str  += '<option value="Quchan Pla">Quchan Pla</option>';
+            aquifer_options_str  += '<option value="Quincy Sub">Quincy Sub</option>';
+            aquifer_options_str  += '<option value="Quinn Rive">Quinn Rive</option>';
+            aquifer_options_str  += '<option value="Rafsanjan">Rafsanjan</option>';
+            aquifer_options_str  += '<option value="Raft River">Raft River</option>';
+            aquifer_options_str  += '<option value="Railroad V">Railroad V</option>';
+            aquifer_options_str  += '<option value="Ralston Va">Ralston Va</option>';
+            aquifer_options_str  += '<option value="Ramhormoz">Ramhormoz</option>';
+            aquifer_options_str  += '<option value="Ranas Orbi">Ranas Orbi</option>';
+            aquifer_options_str  += '<option value="Ranegras P">Ranegras P</option>';
+            aquifer_options_str  += '<option value="Rashakan B">Rashakan B</option>';
+            aquifer_options_str  += '<option value="Rashtkhar">Rashtkhar</option>';
+            aquifer_options_str  += '<option value="Ravansar P">Ravansar P</option>';
+            aquifer_options_str  += '<option value="Ravar Basi">Ravar Basi</option>';
+            aquifer_options_str  += '<option value="Rayen Aqui">Rayen Aqui</option>';
+            aquifer_options_str  += '<option value="Raymond Ba">Raymond Ba</option>';
+            aquifer_options_str  += '<option value="Rechna Doa">Rechna Doa</option>';
+            aquifer_options_str  += '<option value="Red Bluff">Red Bluff</option>';
+            aquifer_options_str  += '<option value="Red River">Red River</option>';
+            aquifer_options_str  += '<option value="Requena-Ut">Requena-Ut</option>';
+            aquifer_options_str  += '<option value="Reyosh Bas">Reyosh Bas</option>';
+            aquifer_options_str  += '<option value="Rheintal A">Rheintal A</option>';
+            aquifer_options_str  += '<option value="Ribstone C">Ribstone C</option>';
+            aquifer_options_str  += '<option value="Riding Mou">Riding Mou</option>';
+            aquifer_options_str  += '<option value="Rincon Val">Rincon Val</option>';
+            aquifer_options_str  += '<option value="Rio Baluar">Rio Baluar</option>';
+            aquifer_options_str  += '<option value="Rio Canas">Rio Canas</option>';
+            aquifer_options_str  += '<option value="Rio Elota">Rio Elota</option>';
+            aquifer_options_str  += '<option value="Rio Fuerte">Rio Fuerte</option>';
+            aquifer_options_str  += '<option value="Rio Grande">Rio Grande</option>';
+            aquifer_options_str  += '<option value="Rio Mocori">Rio Mocori</option>';
+            aquifer_options_str  += '<option value="Rio Piaxtl">Rio Piaxtl</option>';
+            aquifer_options_str  += '<option value="Rio Presid">Rio Presid</option>';
+            aquifer_options_str  += '<option value="Rio Sinalo">Rio Sinalo</option>';
+            aquifer_options_str  += '<option value="Rio Verde">Rio Verde</option>';
+            aquifer_options_str  += '<option value="Rio Zanjon">Rio Zanjon</option>';
+            aquifer_options_str  += '<option value="Riverside-">Riverside-</option>';
+            aquifer_options_str  += '<option value="Riz Basin">Riz Basin</option>';
+            aquifer_options_str  += '<option value="Robat-Khor">Robat-Khor</option>';
+            aquifer_options_str  += '<option value="Rockland V">Rockland V</option>';
+            aquifer_options_str  += '<option value="Rodan Basi">Rodan Basi</option>';
+            aquifer_options_str  += '<option value="Rodbar Jir">Rodbar Jir</option>';
+            aquifer_options_str  += '<option value="Roma Shelf">Roma Shelf</option>';
+            aquifer_options_str  += '<option value="Roniz Basi">Roniz Basi</option>';
+            aquifer_options_str  += '<option value="Roosevelt">Roosevelt</option>';
+            aquifer_options_str  += '<option value="Rose Valle">Rose Valle</option>';
+            aquifer_options_str  += '<option value="Roswell Ba">Roswell Ba</option>';
+            aquifer_options_str  += '<option value="Round Vall">Round Vall</option>';
+            aquifer_options_str  += '<option value="Roussillon">Roussillon</option>';
+            aquifer_options_str  += '<option value="Ruby Valle">Ruby Valle</option>';
+            aquifer_options_str  += '<option value="Rudsar Coa">Rudsar Coa</option>';
+            aquifer_options_str  += '<option value="Rush Sprin">Rush Sprin</option>';
+            aquifer_options_str  += '<option value="Rush Valle">Rush Valle</option>';
+            aquifer_options_str  += '<option value="Ryan Flat">Ryan Flat</option>';
+            aquifer_options_str  += '<option value="Saadat Aba">Saadat Aba</option>';
+            aquifer_options_str  += '<option value="Saanich Pe">Saanich Pe</option>';
+            aquifer_options_str  += '<option value="Sabinas Aq">Sabinas Aq</option>';
+            aquifer_options_str  += '<option value="Sabinas Pa">Sabinas Pa</option>';
+            aquifer_options_str  += '<option value="Sabzevar P">Sabzevar P</option>';
+            aquifer_options_str  += '<option value="Sadegh Aba">Sadegh Aba</option>';
+            aquifer_options_str  += '<option value="Sadich Bas">Sadich Bas</option>';
+            aquifer_options_str  += '<option value="Sahlabad B">Sahlabad B</option>';
+            aquifer_options_str  += '<option value="Sahneh-Bis">Sahneh-Bis</option>';
+            aquifer_options_str  += '<option value="Sahre e- B">Sahre e- B</option>';
+            aquifer_options_str  += '<option value="Sain Alto">Sain Alto</option>';
+            aquifer_options_str  += '<option value="Saint Fran">Saint Fran</option>';
+            aquifer_options_str  += '<option value="Saint Mary">Saint Mary</option>';
+            aquifer_options_str  += '<option value="Salinas Va">Salinas Va</option>';
+            aquifer_options_str  += '<option value="Salisbury">Salisbury</option>';
+            aquifer_options_str  += '<option value="Salt Lake">Salt Lake</option>';
+            aquifer_options_str  += '<option value="Salvatierr">Salvatierr</option>';
+            aquifer_options_str  += '<option value="Salzburg B">Salzburg B</option>';
+            aquifer_options_str  += '<option value="San Agusti">San Agusti</option>';
+            aquifer_options_str  += '<option value="San Antoni">San Antoni</option>';
+            aquifer_options_str  += '<option value="San Bernar">San Bernar</option>';
+            aquifer_options_str  += '<option value="San Bruno">San Bruno</option>';
+            aquifer_options_str  += '<option value="San Emidio">San Emidio</option>';
+            aquifer_options_str  += '<option value="San Felipe">San Felipe</option>';
+            aquifer_options_str  += '<option value="San Fernan">San Fernan</option>';
+            aquifer_options_str  += '<option value="San Jacint">San Jacint</option>';
+            aquifer_options_str  += '<option value="San Jose d">San Jose d</option>';
+            aquifer_options_str  += '<option value="San Juan V">San Juan V</option>';
+            aquifer_options_str  += '<option value="San Lucas">San Lucas</option>';
+            aquifer_options_str  += '<option value="San Luis R">San Luis R</option>';
+            aquifer_options_str  += '<option value="San Luis V">San Luis V</option>';
+            aquifer_options_str  += '<option value="San Marcos">San Marcos</option>';
+            aquifer_options_str  += '<option value="San Mateo">San Mateo</option>';
+            aquifer_options_str  += '<option value="San Pasqua">San Pasqua</option>';
+            aquifer_options_str  += '<option value="San Pedro">San Pedro</option>';
+            aquifer_options_str  += '<option value="San Ramon">San Ramon</option>';
+            aquifer_options_str  += '<option value="San Simon">San Simon</option>';
+            aquifer_options_str  += '<option value="San Timote">San Timote</option>';
+            aquifer_options_str  += '<option value="Sandlands">Sandlands</option>';
+            aquifer_options_str  += '<option value="Sanpete Va">Sanpete Va</option>';
+            aquifer_options_str  += '<option value="Santa Ana">Santa Ana</option>';
+            aquifer_options_str  += '<option value="Santa Barb">Santa Barb</option>';
+            aquifer_options_str  += '<option value="Santa Clar">Santa Clar</option>';
+            aquifer_options_str  += '<option value="Santa Cruz">Santa Cruz</option>';
+            aquifer_options_str  += '<option value="Santa Marg">Santa Marg</option>';
+            aquifer_options_str  += '<option value="Santa Mari">Santa Mari</option>';
+            aquifer_options_str  += '<option value="Santa Moni">Santa Moni</option>';
+            aquifer_options_str  += '<option value="Santa Rosa">Santa Rosa</option>';
+            aquifer_options_str  += '<option value="Santiago C">Santiago C</option>';
+            aquifer_options_str  += '<option value="Santo Domi">Santo Domi</option>';
+            aquifer_options_str  += '<option value="Sarab Plai">Sarab Plai</option>';
+            aquifer_options_str  += '<option value="Saravan Ba">Saravan Ba</option>';
+            aquifer_options_str  += '<option value="Sarayan Pl">Sarayan Pl</option>';
+            aquifer_options_str  += '<option value="Sarbisheh">Sarbisheh</option>';
+            aquifer_options_str  += '<option value="Sarchahan">Sarchahan</option>';
+            aquifer_options_str  += '<option value="Sarcobatus">Sarcobatus</option>';
+            aquifer_options_str  += '<option value="Sardis-Ved">Sardis-Ved</option>';
+            aquifer_options_str  += '<option value="Sari-Neka">Sari-Neka</option>';
+            aquifer_options_str  += '<option value="Sarvestan">Sarvestan</option>';
+            aquifer_options_str  += '<option value="Sawtooth V">Sawtooth V</option>';
+            aquifer_options_str  += '<option value="Scott Coas">Scott Coas</option>';
+            aquifer_options_str  += '<option value="Scott Vall">Scott Vall</option>';
+            aquifer_options_str  += '<option value="Scotts Val">Scotts Val</option>';
+            aquifer_options_str  += '<option value="Sea Island">Sea Island</option>';
+            aquifer_options_str  += '<option value="Searles Va">Searles Va</option>';
+            aquifer_options_str  += '<option value="Seaspray R">Seaspray R</option>';
+            aquifer_options_str  += '<option value="Secret Val">Secret Val</option>';
+            aquifer_options_str  += '<option value="Sedeh Basi">Sedeh Basi</option>';
+            aquifer_options_str  += '<option value="Sefid-Dash">Sefid-Dash</option>';
+            aquifer_options_str  += '<option value="Semelghan">Semelghan</option>';
+            aquifer_options_str  += '<option value="Semirom Ba">Semirom Ba</option>';
+            aquifer_options_str  += '<option value="Semnan and">Semnan and</option>';
+            aquifer_options_str  += '<option value="Sendai Riv">Sendai Riv</option>';
+            aquifer_options_str  += '<option value="Serranias">Serranias</option>';
+            aquifer_options_str  += '<option value="Sevier Des">Sevier Des</option>';
+            aquifer_options_str  += '<option value="Seville-Ca">Seville-Ca</option>';
+            aquifer_options_str  += '<option value="Seyedan-Fa">Seyedan-Fa</option>';
+            aquifer_options_str  += '<option value="Seymour-Bl">Seymour-Bl</option>';
+            aquifer_options_str  += '<option value="Shah Gheyb">Shah Gheyb</option>';
+            aquifer_options_str  += '<option value="Shahdad Ba">Shahdad Ba</option>';
+            aquifer_options_str  += '<option value="Shahindej">Shahindej</option>';
+            aquifer_options_str  += '<option value="Shahr-Baba">Shahr-Baba</option>';
+            aquifer_options_str  += '<option value="Shahrekord">Shahrekord</option>';
+            aquifer_options_str  += '<option value="Shahreza P">Shahreza P</option>';
+            aquifer_options_str  += '<option value="Shahroud P">Shahroud P</option>';
+            aquifer_options_str  += '<option value="Shamil Aqu">Shamil Aqu</option>';
+            aquifer_options_str  += '<option value="Shandan Ba">Shandan Ba</option>';
+            aquifer_options_str  += '<option value="Sharif Aba">Sharif Aba</option>';
+            aquifer_options_str  += '<option value="Shasta Val">Shasta Val</option>';
+            aquifer_options_str  += '<option value="Shawnee Hi">Shawnee Hi</option>';
+            aquifer_options_str  += '<option value="Shazand Pl">Shazand Pl</option>';
+            aquifer_options_str  += '<option value="Shigenobu-">Shigenobu-</option>';
+            aquifer_options_str  += '<option value="Shihezi Ar">Shihezi Ar</option>';
+            aquifer_options_str  += '<option value="Shiramin B">Shiramin B</option>';
+            aquifer_options_str  += '<option value="Shiraz Pla">Shiraz Pla</option>';
+            aquifer_options_str  += '<option value="Shirvan Pl">Shirvan Pl</option>';
+            aquifer_options_str  += '<option value="Shomali Ba">Shomali Ba</option>';
+            aquifer_options_str  += '<option value="Shoqan Pla">Shoqan Pla</option>';
+            aquifer_options_str  += '<option value="Shush Plai">Shush Plai</option>';
+            aquifer_options_str  += '<option value="Sib-Souran">Sib-Souran</option>';
+            aquifer_options_str  += '<option value="Sidon Basi">Sidon Basi</option>';
+            aquifer_options_str  += '<option value="Sief Abad">Sief Abad</option>';
+            aquifer_options_str  += '<option value="Sierra Esp">Sierra Esp</option>';
+            aquifer_options_str  += '<option value="Sierra Gro">Sierra Gro</option>';
+            aquifer_options_str  += '<option value="Sierra Val">Sierra Val</option>';
+            aquifer_options_str  += '<option value="Sierra de">Sierra de</option>';
+            aquifer_options_str  += '<option value="Sikh Daren">Sikh Daren</option>';
+            aquifer_options_str  += '<option value="Silurian a">Silurian a</option>';
+            aquifer_options_str  += '<option value="Silurian-D">Silurian-D</option>';
+            aquifer_options_str  += '<option value="Simi Valle">Simi Valle</option>';
+            aquifer_options_str  += '<option value="Sinclinal">Sinclinal</option>';
+            aquifer_options_str  += '<option value="Sink Valle">Sink Valle</option>';
+            aquifer_options_str  += '<option value="Sirik Basi">Sirik Basi</option>';
+            aquifer_options_str  += '<option value="Siriz Basi">Siriz Basi</option>';
+            aquifer_options_str  += '<option value="Sirjan Bas">Sirjan Bas</option>';
+            aquifer_options_str  += '<option value="Skull Vall">Skull Vall</option>';
+            aquifer_options_str  += '<option value="Smith Cree">Smith Cree</option>';
+            aquifer_options_str  += '<option value="Smith Rive">Smith Rive</option>';
+            aquifer_options_str  += '<option value="Smith Vall">Smith Vall</option>';
+            aquifer_options_str  += '<option value="Smoke Cree">Smoke Cree</option>';
+            aquifer_options_str  += '<option value="Snake Vall">Snake Vall</option>';
+            aquifer_options_str  += '<option value="Socorro Ba">Socorro Ba</option>';
+            aquifer_options_str  += '<option value="Sofia Neog">Sofia Neog</option>';
+            aquifer_options_str  += '<option value="Soghan Bas">Soghan Bas</option>';
+            aquifer_options_str  += '<option value="Solano Bas">Solano Bas</option>';
+            aquifer_options_str  += '<option value="Somontano">Somontano</option>';
+            aquifer_options_str  += '<option value="Sonoma Val">Sonoma Val</option>';
+            aquifer_options_str  += '<option value="Sonsonate">Sonsonate</option>';
+            aquifer_options_str  += '<option value="Soufian-Sh">Soufian-Sh</option>';
+            aquifer_options_str  += '<option value="South Amer">South Amer</option>';
+            aquifer_options_str  += '<option value="South Chia">South Chia</option>';
+            aquifer_options_str  += '<option value="South Fork">South Fork</option>';
+            aquifer_options_str  += '<option value="South Plat">South Plat</option>';
+            aquifer_options_str  += '<option value="South Rewa">South Rewa</option>';
+            aquifer_options_str  += '<option value="South Soun">South Soun</option>';
+            aquifer_options_str  += '<option value="South Yuba">South Yuba</option>';
+            aquifer_options_str  += '<option value="South-cent">South-cent</option>';
+            aquifer_options_str  += '<option value="Southcentr">Southcentr</option>';
+            aquifer_options_str  += '<option value="Southeast">Southeast</option>';
+            aquifer_options_str  += '<option value="Southeaste">Southeaste</option>';
+            aquifer_options_str  += '<option value="Southern B">Southern B</option>';
+            aquifer_options_str  += '<option value="Southern C">Southern C</option>';
+            aquifer_options_str  += '<option value="Southern D">Southern D</option>';
+            aquifer_options_str  += '<option value="Southern G">Southern G</option>';
+            aquifer_options_str  += '<option value="Southern H">Southern H</option>';
+            aquifer_options_str  += '<option value="Southern J">Southern J</option>';
+            aquifer_options_str  += '<option value="Southern K">Southern K</option>';
+            aquifer_options_str  += '<option value="Southern M">Southern M</option>';
+            aquifer_options_str  += '<option value="Southern N">Southern N</option>';
+            aquifer_options_str  += '<option value="Southern O">Southern O</option>';
+            aquifer_options_str  += '<option value="Southern P">Southern P</option>';
+            aquifer_options_str  += '<option value="Southern Q">Southern Q</option>';
+            aquifer_options_str  += '<option value="Southern R">Southern R</option>';
+            aquifer_options_str  += '<option value="Southern S">Southern S</option>';
+            aquifer_options_str  += '<option value="Southern T">Southern T</option>';
+            aquifer_options_str  += '<option value="Southern U">Southern U</option>';
+            aquifer_options_str  += '<option value="Southern V">Southern V</option>';
+            aquifer_options_str  += '<option value="Southern W">Southern W</option>';
+            aquifer_options_str  += '<option value="Southern Z">Southern Z</option>';
+            aquifer_options_str  += '<option value="Southwest">Southwest</option>';
+            aquifer_options_str  += '<option value="Southweste">Southweste</option>';
+            aquifer_options_str  += '<option value="Spanish Sp">Spanish Sp</option>';
+            aquifer_options_str  += '<option value="Spokane Va">Spokane Va</option>';
+            aquifer_options_str  += '<option value="Sprague Ba">Sprague Ba</option>';
+            aquifer_options_str  += '<option value="Spring Val">Spring Val</option>';
+            aquifer_options_str  += '<option value="Springbok">Springbok</option>';
+            aquifer_options_str  += '<option value="Springfiel">Springfiel</option>';
+            aquifer_options_str  += '<option value="Srisailam">Srisailam</option>';
+            aquifer_options_str  += '<option value="Stampriet">Stampriet</option>';
+            aquifer_options_str  += '<option value="Staten Riv">Staten Riv</option>';
+            aquifer_options_str  += '<option value="Stellarton">Stellarton</option>';
+            aquifer_options_str  += '<option value="Steptoe Va">Steptoe Va</option>';
+            aquifer_options_str  += '<option value="Stilbaai C">Stilbaai C</option>';
+            aquifer_options_str  += '<option value="Stockton P">Stockton P</option>';
+            aquifer_options_str  += '<option value="Stone Cabi">Stone Cabi</option>';
+            aquifer_options_str  += '<option value="Sundarbans">Sundarbans</option>';
+            aquifer_options_str  += '<option value="Surprise V">Surprise V</option>';
+            aquifer_options_str  += '<option value="Swan Lake">Swan Lake</option>';
+            aquifer_options_str  += '<option value="Sydney Bas">Sydney Bas</option>';
+            aquifer_options_str  += '<option value="Sydney Mar">Sydney Mar</option>';
+            aquifer_options_str  += '<option value="Sylhet Bas">Sylhet Bas</option>';
+            aquifer_options_str  += '<option value="Tabas Basi">Tabas Basi</option>';
+            aquifer_options_str  += '<option value="Tabriz Pla">Tabriz Pla</option>';
+            aquifer_options_str  += '<option value="Tafresh Ba">Tafresh Ba</option>';
+            aquifer_options_str  += '<option value="Tahoe Vall">Tahoe Vall</option>';
+            aquifer_options_str  += '<option value="Taichung C">Taichung C</option>';
+            aquifer_options_str  += '<option value="Taipei Bas">Taipei Bas</option>';
+            aquifer_options_str  += '<option value="Taiyuan Ba">Taiyuan Ba</option>';
+            aquifer_options_str  += '<option value="Tajuna-Mon">Tajuna-Mon</option>';
+            aquifer_options_str  += '<option value="Takht Dera">Takht Dera</option>';
+            aquifer_options_str  += '<option value="Taoyuan-Ch">Taoyuan-Ch</option>';
+            aquifer_options_str  += '<option value="Tashkoyeh">Tashkoyeh</option>';
+            aquifer_options_str  += '<option value="Tavabeh Ar">Tavabeh Ar</option>';
+            aquifer_options_str  += '<option value="Taznakht P">Taznakht P</option>';
+            aquifer_options_str  += '<option value="Tecolutla">Tecolutla</option>';
+            aquifer_options_str  += '<option value="Tedori All">Tedori All</option>';
+            aquifer_options_str  += '<option value="Tehran-Kar">Tehran-Kar</option>';
+            aquifer_options_str  += '<option value="Tehuantepe">Tehuantepe</option>';
+            aquifer_options_str  += '<option value="Tejo Alluv">Tejo Alluv</option>';
+            aquifer_options_str  += '<option value="Temata Oas">Temata Oas</option>';
+            aquifer_options_str  += '<option value="Temecula V">Temecula V</option>';
+            aquifer_options_str  += '<option value="Temescal B">Temescal B</option>';
+            aquifer_options_str  += '<option value="Tepalcingo">Tepalcingo</option>';
+            aquifer_options_str  += '<option value="Terwillige">Terwillige</option>';
+            aquifer_options_str  += '<option value="Teton Vall">Teton Vall</option>';
+            aquifer_options_str  += '<option value="Thal Doab">Thal Doab</option>';
+            aquifer_options_str  += '<option value="Thames Val">Thames Val</option>';
+            aquifer_options_str  += '<option value="Thau Lagoo">Thau Lagoo</option>';
+            aquifer_options_str  += '<option value="Theni Frac">Theni Frac</option>';
+            aquifer_options_str  += '<option value="Thousand O">Thousand O</option>';
+            aquifer_options_str  += '<option value="Three Lake">Three Lake</option>';
+            aquifer_options_str  += '<option value="Ti Tree Ba">Ti Tree Ba</option>';
+            aquifer_options_str  += '<option value="Tietar Val">Tietar Val</option>';
+            aquifer_options_str  += '<option value="Tifton Upl">Tifton Upl</option>';
+            aquifer_options_str  += '<option value="Tijuana-Sa">Tijuana-Sa</option>';
+            aquifer_options_str  += '<option value="Tillman Te">Tillman Te</option>';
+            aquifer_options_str  += '<option value="Tinguiriri">Tinguiriri</option>';
+            aquifer_options_str  += '<option value="Tinzouline">Tinzouline</option>';
+            aquifer_options_str  += '<option value="Tipton Til">Tipton Til</option>';
+            aquifer_options_str  += '<option value="Tiruvadana">Tiruvadana</option>';
+            aquifer_options_str  += '<option value="Tlacolula">Tlacolula</option>';
+            aquifer_options_str  += '<option value="Tlaltenang">Tlaltenang</option>';
+            aquifer_options_str  += '<option value="Tokio-Wood">Tokio-Wood</option>';
+            aquifer_options_str  += '<option value="Toole Vall">Toole Vall</option>';
+            aquifer_options_str  += '<option value="Toucian-Fo">Toucian-Fo</option>';
+            aquifer_options_str  += '<option value="Tournaisis">Tournaisis</option>';
+            aquifer_options_str  += '<option value="Toyooka Ba">Toyooka Ba</option>';
+            aquifer_options_str  += '<option value="Tracy Basi">Tracy Basi</option>';
+            aquifer_options_str  += '<option value="Trans Gang">Trans Gang</option>';
+            aquifer_options_str  += '<option value="Transbound">Transbound</option>';
+            aquifer_options_str  += '<option value="Trebon Bas">Trebon Bas</option>';
+            aquifer_options_str  += '<option value="Trinity Aq">Trinity Aq</option>';
+            aquifer_options_str  += '<option value="Truckee Me">Truckee Me</option>';
+            aquifer_options_str  += '<option value="Tualatin a">Tualatin a</option>';
+            aquifer_options_str  += '<option value="Tulare Lak">Tulare Lak</option>';
+            aquifer_options_str  += '<option value="Tularosa B">Tularosa B</option>';
+            aquifer_options_str  += '<option value="Tule Basin">Tule Basin</option>';
+            aquifer_options_str  += '<option value="Tule Valle">Tule Valle</option>';
+            aquifer_options_str  += '<option value="Tuli Karoo">Tuli Karoo</option>';
+            aquifer_options_str  += '<option value="Turlock Ba">Turlock Ba</option>';
+            aquifer_options_str  += '<option value="Tuyserkan">Tuyserkan</option>';
+            aquifer_options_str  += '<option value="Twin Falls">Twin Falls</option>';
+            aquifer_options_str  += '<option value="Tyner Vall">Tyner Vall</option>';
+            aquifer_options_str  += '<option value="Uitenhage">Uitenhage</option>';
+            aquifer_options_str  += '<option value="Ukiah Vall">Ukiah Vall</option>';
+            aquifer_options_str  += '<option value="Uley Basin">Uley Basin</option>';
+            aquifer_options_str  += '<option value="Umatilla B">Umatilla B</option>';
+            aquifer_options_str  += '<option value="Uncompahgr">Uncompahgr</option>';
+            aquifer_options_str  += '<option value="Upper Acon">Upper Acon</option>';
+            aquifer_options_str  += '<option value="Upper Amer">Upper Amer</option>';
+            aquifer_options_str  += '<option value="Upper Arka">Upper Arka</option>';
+            aquifer_options_str  += '<option value="Upper Bear">Upper Bear</option>';
+            aquifer_options_str  += '<option value="Upper Beav">Upper Beav</option>';
+            aquifer_options_str  += '<option value="Upper Beic">Upper Beic</option>';
+            aquifer_options_str  += '<option value="Upper Borr">Upper Borr</option>';
+            aquifer_options_str  += '<option value="Upper Butt">Upper Butt</option>';
+            aquifer_options_str  += '<option value="Upper Cala">Upper Cala</option>';
+            aquifer_options_str  += '<option value="Upper Carb">Upper Carb</option>';
+            aquifer_options_str  += '<option value="Upper Cauv">Upper Cauv</option>';
+            aquifer_options_str  += '<option value="Upper Chow">Upper Chow</option>';
+            aquifer_options_str  += '<option value="Upper Coas">Upper Coas</option>';
+            aquifer_options_str  += '<option value="Upper Copi">Upper Copi</option>';
+            aquifer_options_str  += '<option value="Upper Cosu">Upper Cosu</option>';
+            aquifer_options_str  += '<option value="Upper Desc">Upper Desc</option>';
+            aquifer_options_str  += '<option value="Upper Dry">Upper Dry</option>';
+            aquifer_options_str  += '<option value="Upper Feat">Upper Feat</option>';
+            aquifer_options_str  += '<option value="Upper Fres">Upper Fres</option>';
+            aquifer_options_str  += '<option value="Upper Gang">Upper Gang</option>';
+            aquifer_options_str  += '<option value="Upper Guad">Upper Guad</option>';
+            aquifer_options_str  += '<option value="Upper Humb">Upper Humb</option>';
+            aquifer_options_str  += '<option value="Upper Kabo">Upper Kabo</option>';
+            aquifer_options_str  += '<option value="Upper Kawe">Upper Kawe</option>';
+            aquifer_options_str  += '<option value="Upper La L">Upper La L</option>';
+            aquifer_options_str  += '<option value="Upper La P">Upper La P</option>';
+            aquifer_options_str  += '<option value="Upper Lost">Upper Lost</option>';
+            aquifer_options_str  += '<option value="Upper Mash">Upper Mash</option>';
+            aquifer_options_str  += '<option value="Upper Merc">Upper Merc</option>';
+            aquifer_options_str  += '<option value="Upper Moke">Upper Moke</option>';
+            aquifer_options_str  += '<option value="Upper Morg">Upper Morg</option>';
+            aquifer_options_str  += '<option value="Upper Moro">Upper Moro</option>';
+            aquifer_options_str  += '<option value="Upper Nowb">Upper Nowb</option>';
+            aquifer_options_str  += '<option value="Upper Peni">Upper Peni</option>';
+            aquifer_options_str  += '<option value="Upper Poso">Upper Poso</option>';
+            aquifer_options_str  += '<option value="Upper Qeyd">Upper Qeyd</option>';
+            aquifer_options_str  += '<option value="Upper Rio">Upper Rio</option>';
+            aquifer_options_str  += '<option value="Upper Rust">Upper Rust</option>';
+            aquifer_options_str  += '<option value="Upper Salm">Upper Salm</option>';
+            aquifer_options_str  += '<option value="Upper Sant">Upper Sant</option>';
+            aquifer_options_str  += '<option value="Upper Sous">Upper Sous</option>';
+            aquifer_options_str  += '<option value="Upper Stan">Upper Stan</option>';
+            aquifer_options_str  += '<option value="Upper Thra">Upper Thra</option>';
+            aquifer_options_str  += '<option value="Upper Tule">Upper Tule</option>';
+            aquifer_options_str  += '<option value="Upper Tuol">Upper Tuol</option>';
+            aquifer_options_str  += '<option value="Upper Yuba">Upper Yuba</option>';
+            aquifer_options_str  += '<option value="Uraba Aqui">Uraba Aqui</option>';
+            aquifer_options_str  += '<option value="Urmia Aqui">Urmia Aqui</option>';
+            aquifer_options_str  += '<option value="Urumqi Val">Urumqi Val</option>';
+            aquifer_options_str  += '<option value="Utah Lake">Utah Lake</option>';
+            aquifer_options_str  += '<option value="Uvas Valle">Uvas Valle</option>';
+            aquifer_options_str  += '<option value="Valencia P">Valencia P</option>';
+            aquifer_options_str  += '<option value="Valle de C">Valle de C</option>';
+            aquifer_options_str  += '<option value="Valle de E">Valle de E</option>';
+            aquifer_options_str  += '<option value="Valle de J">Valle de J</option>';
+            aquifer_options_str  += '<option value="Valparaiso">Valparaiso</option>';
+            aquifer_options_str  += '<option value="Vamoosa Ad">Vamoosa Ad</option>';
+            aquifer_options_str  += '<option value="Vanegas-Ca">Vanegas-Ca</option>';
+            aquifer_options_str  += '<option value="Vanrhynsdo">Vanrhynsdo</option>';
+            aquifer_options_str  += '<option value="Varamin Aq">Varamin Aq</option>';
+            aquifer_options_str  += '<option value="Vega Baja">Vega Baja</option>';
+            aquifer_options_str  += '<option value="Vega de Gr">Vega de Gr</option>';
+            aquifer_options_str  += '<option value="Velez Aqui">Velez Aqui</option>';
+            aquifer_options_str  += '<option value="Vicente Gu">Vicente Gu</option>';
+            aquifer_options_str  += '<option value="Victoria A">Victoria A</option>';
+            aquifer_options_str  += '<option value="Vidalia Up">Vidalia Up</option>';
+            aquifer_options_str  += '<option value="Villa de A">Villa de A</option>';
+            aquifer_options_str  += '<option value="Villanueva">Villanueva</option>';
+            aquifer_options_str  += '<option value="Villena-Be">Villena-Be</option>';
+            aquifer_options_str  += '<option value="Vina Basin">Vina Basin</option>';
+            aquifer_options_str  += '<option value="Vinaroz Pl">Vinaroz Pl</option>';
+            aquifer_options_str  += '<option value="Virgin Riv">Virgin Riv</option>';
+            aquifer_options_str  += '<option value="Viscaino A">Viscaino A</option>';
+            aquifer_options_str  += '<option value="Vitoria-Ga">Vitoria-Ga</option>';
+            aquifer_options_str  += '<option value="Volcanic R">Volcanic R</option>';
+            aquifer_options_str  += '<option value="Wadi As-Si">Wadi As-Si</option>';
+            aquifer_options_str  += '<option value="Wah Wah Va">Wah Wah Va</option>';
+            aquifer_options_str  += '<option value="Waipara Al">Waipara Al</option>';
+            aquifer_options_str  += '<option value="Walker Bas">Walker Bas</option>';
+            aquifer_options_str  += '<option value="Walla Wall">Walla Wall</option>';
+            aquifer_options_str  += '<option value="Warner Val">Warner Val</option>';
+            aquifer_options_str  += '<option value="Weaber Pla">Weaber Pla</option>';
+            aquifer_options_str  += '<option value="Weipa Depr">Weipa Depr</option>';
+            aquifer_options_str  += '<option value="Weiser Riv">Weiser Riv</option>';
+            aquifer_options_str  += '<option value="West Coast">West Coast</option>';
+            aquifer_options_str  += '<option value="West Jutla">West Jutla</option>';
+            aquifer_options_str  += '<option value="West Salt">West Salt</option>';
+            aquifer_options_str  += '<option value="West Zeala">West Zeala</option>';
+            aquifer_options_str  += '<option value="West-centr">West-centr</option>';
+            aquifer_options_str  += '<option value="Western Al">Western Al</option>';
+            aquifer_options_str  += '<option value="Western Am">Western Am</option>';
+            aquifer_options_str  += '<option value="Western Ar">Western Ar</option>';
+            aquifer_options_str  += '<option value="Western Be">Western Be</option>';
+            aquifer_options_str  += '<option value="Western Bl">Western Bl</option>';
+            aquifer_options_str  += '<option value="Western Br">Western Br</option>';
+            aquifer_options_str  += '<option value="Western C">Western C</option>';
+            aquifer_options_str  += '<option value="Western Ca">Western Ca</option>';
+            aquifer_options_str  += '<option value="Western Ch">Western Ch</option>';
+            aquifer_options_str  += '<option value="Western De">Western De</option>';
+            aquifer_options_str  += '<option value="Western Do">Western Do</option>';
+            aquifer_options_str  += '<option value="Western El">Western El</option>';
+            aquifer_options_str  += '<option value="Western Fa">Western Fa</option>';
+            aquifer_options_str  += '<option value="Western Fo">Western Fo</option>';
+            aquifer_options_str  += '<option value="Western Ga">Western Ga</option>';
+            aquifer_options_str  += '<option value="Western Hu">Western Hu</option>';
+            aquifer_options_str  += '<option value="Western Ka">Western Ka</option>';
+            aquifer_options_str  += '<option value="Western Ko">Western Ko</option>';
+            aquifer_options_str  += '<option value="Western La">Western La</option>';
+            aquifer_options_str  += '<option value="Western Li">Western Li</option>';
+            aquifer_options_str  += '<option value="Western Lo">Western Lo</option>';
+            aquifer_options_str  += '<option value="Western Mi">Western Mi</option>';
+            aquifer_options_str  += '<option value="Western Na">Western Na</option>';
+            aquifer_options_str  += '<option value="Western Ne">Western Ne</option>';
+            aquifer_options_str  += '<option value="Western Ou">Western Ou</option>';
+            aquifer_options_str  += '<option value="Western Pa">Western Pa</option>';
+            aquifer_options_str  += '<option value="Western Pi">Western Pi</option>';
+            aquifer_options_str  += '<option value="Western Po">Western Po</option>';
+            aquifer_options_str  += '<option value="Western Pr">Western Pr</option>';
+            aquifer_options_str  += '<option value="Western Qa">Western Qa</option>';
+            aquifer_options_str  += '<option value="Western Qu">Western Qu</option>';
+            aquifer_options_str  += '<option value="Western Re">Western Re</option>';
+            aquifer_options_str  += '<option value="Western Ri">Western Ri</option>';
+            aquifer_options_str  += '<option value="Western Sa">Western Sa</option>';
+            aquifer_options_str  += '<option value="Western Se">Western Se</option>';
+            aquifer_options_str  += '<option value="Western St">Western St</option>';
+            aquifer_options_str  += '<option value="Western Su">Western Su</option>';
+            aquifer_options_str  += '<option value="Western Ta">Western Ta</option>';
+            aquifer_options_str  += '<option value="Western To">Western To</option>';
+            aquifer_options_str  += '<option value="Western Ui">Western Ui</option>';
+            aquifer_options_str  += '<option value="Western Vi">Western Vi</option>';
+            aquifer_options_str  += '<option value="Western Wa">Western Wa</option>';
+            aquifer_options_str  += '<option value="Western Za">Western Za</option>';
+            aquifer_options_str  += '<option value="Westside B">Westside B</option>';
+            aquifer_options_str  += '<option value="Westside M">Westside M</option>';
+            aquifer_options_str  += '<option value="Wet Mounta">Wet Mounta</option>';
+            aquifer_options_str  += '<option value="White Rive">White Rive</option>';
+            aquifer_options_str  += '<option value="White Wolf">White Wolf</option>';
+            aquifer_options_str  += '<option value="Wiggertal">Wiggertal</option>';
+            aquifer_options_str  += '<option value="Wild Horse">Wild Horse</option>';
+            aquifer_options_str  += '<option value="Willchra B">Willchra B</option>';
+            aquifer_options_str  += '<option value="Willcox-Do">Willcox-Do</option>';
+            aquifer_options_str  += '<option value="Williston">Williston</option>';
+            aquifer_options_str  += '<option value="Willow Cre">Willow Cre</option>';
+            aquifer_options_str  += '<option value="Willunga a">Willunga a</option>';
+            aquifer_options_str  += '<option value="Wimmera Pl">Wimmera Pl</option>';
+            aquifer_options_str  += '<option value="Wind River">Wind River</option>';
+            aquifer_options_str  += '<option value="Winfield-W">Winfield-W</option>';
+            aquifer_options_str  += '<option value="Winkler Al">Winkler Al</option>';
+            aquifer_options_str  += '<option value="Wisconsin">Wisconsin</option>';
+            aquifer_options_str  += '<option value="Wiso Basin">Wiso Basin</option>';
+            aquifer_options_str  += '<option value="Wood River">Wood River</option>';
+            aquifer_options_str  += '<option value="Wuhai Basi">Wuhai Basi</option>';
+            aquifer_options_str  += '<option value="Wuwei Basi">Wuwei Basi</option>';
+            aquifer_options_str  += '<option value="Wuyuer-Shu">Wuyuer-Shu</option>';
+            aquifer_options_str  += '<option value="Wyandotte">Wyandotte</option>';
+            aquifer_options_str  += '<option value="Xian Depre">Xian Depre</option>';
+            aquifer_options_str  += '<option value="Xinachuan">Xinachuan</option>';
+            aquifer_options_str  += '<option value="Xinzo de L">Xinzo de L</option>';
+            aquifer_options_str  += '<option value="Yakima Bas">Yakima Bas</option>';
+            aquifer_options_str  += '<option value="Yangtze De">Yangtze De</option>';
+            aquifer_options_str  += '<option value="Yaqui Vall">Yaqui Vall</option>';
+            aquifer_options_str  += '<option value="Yasuj Basi">Yasuj Basi</option>';
+            aquifer_options_str  += '<option value="Yazd-Ardak">Yazd-Ardak</option>';
+            aquifer_options_str  += '<option value="Yellow Riv">Yellow Riv</option>';
+            aquifer_options_str  += '<option value="Yengejeh B">Yengejeh B</option>';
+            aquifer_options_str  += '<option value="Ygnacio Va">Ygnacio Va</option>';
+            aquifer_options_str  += '<option value="Yinchuan P">Yinchuan P</option>';
+            aquifer_options_str  += '<option value="Yolo Basin">Yolo Basin</option>';
+            aquifer_options_str  += '<option value="Yorkshire">Yorkshire</option>';
+            aquifer_options_str  += '<option value="Yoshino Ba">Yoshino Ba</option>';
+            aquifer_options_str  += '<option value="Yucaipa Ba">Yucaipa Ba</option>';
+            aquifer_options_str  += '<option value="Yucca Flat">Yucca Flat</option>';
+            aquifer_options_str  += '<option value="Yuma Basin">Yuma Basin</option>';
+            aquifer_options_str  += '<option value="Yuncheng B">Yuncheng B</option>';
+            aquifer_options_str  += '<option value="Zaachila V">Zaachila V</option>';
+            aquifer_options_str  += '<option value="Zaboli Aqu">Zaboli Aqu</option>';
+            aquifer_options_str  += '<option value="Zacatepec">Zacatepec</option>';
+            aquifer_options_str  += '<option value="Zanjan Pla">Zanjan Pla</option>';
+            aquifer_options_str  += '<option value="Zapotitan">Zapotitan</option>';
+            aquifer_options_str  += '<option value="Zaran -e S">Zaran -e S</option>';
+            aquifer_options_str  += '<option value="Zarand Bas">Zarand Bas</option>';
+            aquifer_options_str  += '<option value="Zhangye Ba">Zhangye Ba</option>';
+            sel_aquifer.innerHTML = aquifer_options_str;
+            div_aquifer.appendChild(sel_aquifer);
+            var lab_aquifer = document.createElement('div');
+            lab_aquifer.innerHTML = 'aquifer';
+            lab_aquifer.className = 'filterlabel';
+            div_aquifer.appendChild(lab_aquifer);
+            var reset_aquifer = document.createElement('div');
+            reset_aquifer.innerHTML = 'clear filter';
+            reset_aquifer.className = 'filterlabel';
+            reset_aquifer.onclick = function() {
+                var options = document.getElementById("sel_aquifer").options;
+                for (var i=0; i < options.length; i++) {
+                    options[i].selected = false;
+                }
+                filterFunc();
+            };
+            div_aquifer.appendChild(reset_aquifer);
+        </script>
+    </body>
+</html>
